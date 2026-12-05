@@ -101,3 +101,14 @@ flowchart LR
 - 要知道某个接口实际执行了几条 SQL，用 `.tmp/verify/g7-sqlcount.sh` 的做法（临时实例开 Mapper DEBUG 日志，统计请求前后的日志行数差）。
 - 已有验收脚本（均在 `.tmp/verify/`，不入库）：`g1-escalation.sh`、`g2-hospital.sh`、`g3-privilege.sh`、`g4-refactor.sh`、`g5-session.sh`、`g6-store.sh`（约 10 分钟，会把 8080 临时换成内存模式，结束时恢复），公共函数在 `lib.sh`。表结构、权限或存储、会话相关代码有改动时全部复跑。
 - 「配置到底生效没有」用探针脚本 `g6-probe.sh` / `g6-probe-redis.sh` 的做法：临时实例放开 actuator `env` 端点后读取实际取值与来源。
+
+## 收尾状态（2026-12-06）
+
+全量回归结果：
+
+- 后端：`./mvnw -q -Pdm-it verify` 通过；单元测试 265 个（框架 82、系统 99、医院 13、科室 14、患者 23、员工 5、工作流 7、服务端 22），达梦集成测试 8 个；0 失败。
+- 前端：`pnpm lint` / `pnpm typecheck` / `pnpm build` 均 0 error；`pnpm test:e2e` 4 个用例通过（dev、preview、8080 内置前端三种方式均验证过）。
+- JDK 17 构建与运行通过；Chromium 109 生产构建冒烟 0 失败路由、0 控制台错误、0 个 5xx；构建产物无外链。
+- 计划检查器：26 个目标中 24 个完成，剩余 G24（Windows 工具链，需用户在 Windows Server 实测）与 G26（Logo 定稿与界面截图，需用户确认）。
+
+G24/G26 的确认材料：`deploy/packaging/windows/README.md`、`docs/summary/20261205/BIS底座技术审查与整改-Windows工具链篇-G24.md`、`.tmp/final-shots/`（截图与说明）、`.tmp/logo-candidates/index.html`（6 个候选）。
