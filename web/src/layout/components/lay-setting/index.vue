@@ -367,101 +367,6 @@ onUnmounted(() => removeMatchMedia);
         </li>
       </ul>
 
-      <p :class="['mt-5!', pClass]">{{ t("panel.pureMenuLayout") }}</p>
-      <ul class="pure-theme">
-        <li
-          ref="verticalRef"
-          v-tippy="{
-            content: t('panel.pureVerticalTip'),
-            zIndex: 41000
-          }"
-          :class="layoutTheme.layout === 'vertical' ? 'is-select' : ''"
-          @click="setMenuLayout('vertical')"
-        >
-          <div />
-          <div />
-        </li>
-        <li
-          v-if="device !== 'mobile'"
-          ref="horizontalRef"
-          v-tippy="{
-            content: t('panel.pureHorizontalTip'),
-            zIndex: 41000
-          }"
-          :class="layoutTheme.layout === 'horizontal' ? 'is-select' : ''"
-          @click="setMenuLayout('horizontal')"
-        >
-          <div />
-          <div />
-        </li>
-        <li
-          v-if="device !== 'mobile'"
-          ref="mixRef"
-          v-tippy="{
-            content: t('panel.pureMixTip'),
-            zIndex: 41000
-          }"
-          :class="layoutTheme.layout === 'mix' ? 'is-select' : ''"
-          @click="setMenuLayout('mix')"
-        >
-          <div />
-          <div />
-        </li>
-      </ul>
-
-      <span v-if="useAppStoreHook().getViewportWidth > 1280">
-        <p :class="['mt-5!', pClass]">{{ t("panel.pureStretch") }}</p>
-        <Segmented
-          resize
-          class="mb-2 select-none"
-          :modelValue="isNumber(settings.stretch) ? 1 : 0"
-          :options="stretchTypeOptions"
-          @change="stretchTypeChange"
-        />
-        <el-input-number
-          v-if="isNumber(settings.stretch)"
-          v-model="settings.stretch as number"
-          :min="1280"
-          :max="1600"
-          controls-position="right"
-          @change="value => setStretch(value)"
-        />
-        <button
-          v-else
-          v-ripple="{ class: 'text-gray-300' }"
-          class="bg-transparent flex-c w-full h-20 rounded-md border border-(--pure-border-color)"
-          @click="setStretch(!settings.stretch)"
-        >
-          <div
-            class="flex-bc transition-all duration-300"
-            :class="[settings.stretch ? 'w-[24%]' : 'w-[50%]']"
-            style="color: var(--el-color-primary)"
-          >
-            <IconifyIconOffline
-              :icon="settings.stretch ? RightArrow : LeftArrow"
-            />
-            <div
-              class="grow border-0 border-b border-dashed"
-              style="border-color: var(--el-color-primary)"
-            />
-            <IconifyIconOffline
-              :icon="settings.stretch ? LeftArrow : RightArrow"
-            />
-          </div>
-        </button>
-      </span>
-
-      <p :class="['mt-5!', pClass]">{{ t("panel.pureTagsStyle") }}</p>
-      <Segmented
-        resize
-        class="select-none"
-        :modelValue="
-          tagsStyleValue === 'smart' ? 0 : tagsStyleValue === 'card' ? 1 : 2
-        "
-        :options="markOptions"
-        @change="onChange"
-      />
-
       <p class="mt-5! font-medium text-sm dark:text-white">
         {{ t("panel.pureFullScreenWatermark") }}
       </p>
@@ -514,18 +419,6 @@ onUnmounted(() => removeMatchMedia);
             :active-text="t('buttons.pureOpenText')"
             :inactive-text="t('buttons.pureCloseText')"
             @change="hideFooterChange"
-          />
-        </li>
-        <li>
-          <span class="dark:text-white">
-            {{ t("panel.pureMultiTagsCache") }}
-          </span>
-          <el-switch
-            v-model="settings.multiTagsCache"
-            inline-prompt
-            :active-text="t('buttons.pureOpenText')"
-            :inactive-text="t('buttons.pureCloseText')"
-            @change="multiTagsCacheChange"
           />
         </li>
         <li>

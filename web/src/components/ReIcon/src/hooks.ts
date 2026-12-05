@@ -1,8 +1,7 @@
 import type { iconType } from "./types";
 import { h, defineComponent, type Component } from "vue";
-import { FontIcon, IconifyIconOnline, IconifyIconOffline } from "../index";
+import { IconifyIconOffline } from "../index";
 
-const ifReg = /^IF-/;
 const svgReg = /^\s*<svg[\s>]/;
 const svgCache = new Map<string, string>();
 const imgReg = /^(https?:\/\/|\/\/|data:image\/)/;
@@ -51,22 +50,6 @@ export function useRenderIcon(icon: any, attrs?: iconType): Component {
           ...attrs
         })
     });
-  } else if (ifReg.test(icon)) {
-    // iconfont
-    const name = icon.split(ifReg)[1];
-    const spaceIdx = name.indexOf(" ");
-    const iconName = spaceIdx === -1 ? name : name.slice(0, spaceIdx);
-    const iconType = spaceIdx === -1 ? name : name.slice(spaceIdx + 1);
-    return defineComponent({
-      name: "FontIcon",
-      render() {
-        return h(FontIcon, {
-          icon: iconName,
-          iconType,
-          ...attrs
-        });
-      }
-    });
   } else if (typeof icon === "function" || typeof icon?.render === "function") {
     // SVG 函数组件
     return attrs ? h(icon, { ...attrs }) : icon;
@@ -86,10 +69,8 @@ export function useRenderIcon(icon: any, attrs?: iconType): Component {
       name: "Icon",
       render() {
         if (!icon) return;
-        const IconifyIcon = icon.includes(":")
-          ? IconifyIconOnline
-          : IconifyIconOffline;
-        return h(IconifyIcon, {
+        // 交付要求离线可用：不使用在线图标服务，未注册的图标会渲染为空而不是发请求
+        return h(IconifyIconOffline, {
           icon,
           ...attrs
         });

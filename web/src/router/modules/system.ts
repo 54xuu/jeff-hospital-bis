@@ -50,6 +50,33 @@ export default {
       }
     },
     {
+      path: "/system/online",
+      name: "OpsOnline",
+      component: () => import("@/views/ops/online/index.vue"),
+      meta: {
+        title: "在线用户",
+        permission: "system:online:list"
+      }
+    },
+    {
+      path: "/system/job",
+      name: "OpsJob",
+      component: () => import("@/views/ops/job/index.vue"),
+      meta: {
+        title: "定时任务",
+        permission: "system:job:list"
+      }
+    },
+    {
+      path: "/system/login-log",
+      name: "OpsLoginLog",
+      component: () => import("@/views/ops/login-log/index.vue"),
+      meta: {
+        title: "登录日志",
+        permission: "system:audit:list"
+      }
+    },
+    {
       path: "/system/audit",
       name: "SystemAudit",
       component: () => import("@/views/system/audit/index.vue"),

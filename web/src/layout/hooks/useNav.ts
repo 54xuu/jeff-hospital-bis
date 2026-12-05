@@ -2,7 +2,6 @@ import { storeToRefs } from "pinia";
 import { getConfig } from "@/config";
 import { useRouter } from "vue-router";
 import { emitter } from "@/utils/mitt";
-import Avatar from "@/assets/user.jpg";
 import { getTopMenu } from "@/router/utils";
 import { useFullscreen } from "@vueuse/core";
 import type { routeMetaType } from "../types";
@@ -12,7 +11,6 @@ import { computed, type CSSProperties } from "vue";
 import { useAppStoreHook } from "@/store/modules/app";
 import { useUserStoreHook } from "@/store/modules/user";
 import { useGlobal, isAllEmpty } from "@pureadmin/utils";
-import { useEpThemeStoreHook } from "@/store/modules/epTheme";
 import { usePermissionStoreHook } from "@/store/modules/permission";
 import ExitFullscreen from "~icons/ri/fullscreen-exit-fill";
 import Fullscreen from "~icons/ri/fullscreen-fill";
@@ -38,37 +36,19 @@ export function useNav() {
     };
   });
 
-  /** 头像（用户快照不含头像，使用默认头像 src/assets/user.jpg ） */
-  const userAvatar = Avatar;
+  /** 首字母头像：取显示名首个字符，避免默认头像使用真人素材 */
+  const avatarText = computed(() => {
+    const name = isAllEmpty(useUserStoreHook()?.displayName)
+      ? (useUserStoreHook()?.username ?? "")
+      : (useUserStoreHook()?.displayName ?? "");
+    return name.trim().slice(0, 1).toUpperCase() || "U";
+  });
 
   /** 显示名（为空时显示用户名） */
   const username = computed(() => {
     return isAllEmpty(useUserStoreHook()?.displayName)
       ? useUserStoreHook()?.username
       : useUserStoreHook()?.displayName;
-  });
-
-  /** 设置国际化选中后的样式 */
-  const getDropdownItemStyle = computed(() => {
-    return (locale, t) => {
-      return {
-        background: locale === t ? useEpThemeStoreHook().epThemeColor : "",
-        color:
-          locale === t
-            ? "var(--el-color-white)"
-            : "var(--el-text-color-primary)"
-      };
-    };
-  });
-
-  const getDropdownItemClass = computed(() => {
-    return (locale, t) => {
-      return locale === t ? "" : "dark:hover:text-primary!";
-    };
-  });
-
-  const avatarsStyle = computed(() => {
-    return username.value ? { marginRight: "10px" } : "";
   });
 
   const isCollapse = computed(() => {
@@ -177,10 +157,7 @@ export function useNav() {
     isCollapse,
     pureApp,
     username,
-    userAvatar,
-    avatarsStyle,
-    tooltipEffect,
-    getDropdownItemStyle,
-    getDropdownItemClass
+    avatarText,
+    tooltipEffect
   };
 }

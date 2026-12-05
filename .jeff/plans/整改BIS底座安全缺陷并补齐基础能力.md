@@ -158,7 +158,7 @@
   - 验收：`pnpm lint && pnpm typecheck && pnpm build && pnpm test:e2e` 通过；候选页 `/home/xujian/cdbox/jeff-hospital-bis/.tmp/logo-candidates/index.html` 存在。
   - 提交：`style: 增加品牌配置点与 Logo 候选`
   - 依赖：G16
-- [ ] G18 布局清理与菜单重组
+- [x] G18 布局清理与菜单重组
   - 开发：移除语言切换与 `en.yaml`，清理 189 个未用词条；移除 `IconifyIconOnline` 与未用的 iconfont、deep-chat 配置；头像改首字母头像；用户下拉增个人中心与修改密码；设置面板只留主题模式、主题色、灰色、色弱、水印、隐藏页签与页脚，水印默认显示当前用户姓名与账号；页脚显示年份、版权方、版本；菜单重组为首页、基础数据、检验示例、流程中心、系统管理。
   - 验收：`pnpm lint && pnpm typecheck && pnpm build` 0 error，`pnpm test:e2e` 通过；截图存入 `.tmp/final-shots/`。
   - 提交：`refactor: 清理模板残留并重组菜单`

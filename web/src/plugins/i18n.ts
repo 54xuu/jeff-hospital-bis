@@ -4,8 +4,7 @@ import type { App, WritableComputedRef } from "vue";
 import { responsiveStorageNameSpace } from "@/config";
 import { storageLocal, isObject } from "@pureadmin/utils";
 
-// element-plus国际化
-import enLocale from "element-plus/es/locale/lang/en";
+// element-plus 国际化：交付版只提供简体中文
 import zhLocale from "element-plus/es/locale/lang/zh-cn";
 
 const siphonI18n = (function () {
@@ -27,10 +26,6 @@ export const localesConfigs = {
   zh: {
     ...siphonI18n("zh-CN"),
     ...zhLocale
-  },
-  en: {
-    ...siphonI18n("en"),
-    ...enLocale
   }
 };
 
@@ -107,7 +102,7 @@ export const i18n: I18n = createI18n({
     storageLocal().getItem<StorageConfigs>(
       `${responsiveStorageNameSpace()}locale`
     )?.locale ?? "zh",
-  fallbackLocale: "en",
+  fallbackLocale: "zh",
   messages: localesConfigs
 });
 

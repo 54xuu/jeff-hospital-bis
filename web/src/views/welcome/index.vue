@@ -34,19 +34,19 @@ const entries = computed(() =>
     {
       title: "医院管理",
       description: "医院主数据",
-      path: "/hospital/index",
+      path: "/base/hospital",
       permission: "hospital:list"
     },
     {
       title: "科室管理",
       description: "科室树维护",
-      path: "/dept/index",
+      path: "/base/dept",
       permission: "dept:list"
     },
     {
       title: "患者管理",
       description: "患者主数据",
-      path: "/patient/index",
+      path: "/base/patient",
       permission: "patient:list"
     },
     {

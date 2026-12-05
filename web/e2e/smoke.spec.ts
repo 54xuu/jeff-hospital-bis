@@ -14,16 +14,24 @@ import { resolve } from "node:path";
 /** 菜单路由清单（与 src/router/modules/*.ts 的静态菜单保持一致） */
 const MENU_ROUTES = [
   { path: "/welcome", title: "首页", file: "01-welcome" },
-  { path: "/hospital/index", title: "医院管理", file: "02-hospital" },
-  { path: "/dept/index", title: "科室管理", file: "03-dept" },
-  { path: "/patient/index", title: "患者管理", file: "04-patient" },
-  { path: "/system/user", title: "用户管理", file: "05-system-user" },
-  { path: "/system/role", title: "角色管理", file: "06-system-role" },
-  { path: "/system/audit", title: "审计日志", file: "07-system-audit" }
+  { path: "/base/hospital", title: "医院管理", file: "02-hospital" },
+  { path: "/base/dept", title: "科室管理", file: "03-dept" },
+  { path: "/base/patient", title: "患者管理", file: "04-patient" },
+  { path: "/base/staff", title: "员工管理", file: "05-staff" },
+  { path: "/flow/center", title: "流程中心", menu: "我的流程", file: "06-flow-center" },
+  { path: "/flow/definition", title: "流程定义", file: "07-flow-definition" },
+  { path: "/lab/report", title: "检验报告", file: "08-lab-report" },
+  { path: "/system/user", title: "用户管理", file: "09-system-user" },
+  { path: "/system/role", title: "角色管理", file: "10-system-role" },
+  { path: "/system/dict", title: "数据字典", file: "11-system-dict" },
+  { path: "/system/audit", title: "审计日志", file: "12-system-audit" },
+  { path: "/system/online", title: "在线用户", file: "13-system-online" },
+  { path: "/system/job", title: "定时任务", file: "14-system-job" },
+  { path: "/system/login-log", title: "登录日志", file: "15-system-login-log" }
 ] as const;
 
 /** 需要先展开父级子菜单才能点击的菜单项 */
-const SUB_MENU_PARENT = "系统管理";
+
 
 /** 冒烟截图目录（web/test-results，已被仓库根 .gitignore 忽略） */
 const SMOKE_SHOTS_DIR = resolve(process.cwd(), "test-results/screenshots");
@@ -82,6 +90,24 @@ async function login(page: Page) {
   await expect(page.locator(".bis-page-header__title")).toHaveText("首页");
 }
 
+/** 路由 → 所属菜单分组 */
+const MENU_GROUP: Record<string, string> = {
+  "/base": "基础数据",
+  "/flow": "流程中心",
+  "/lab": "检验示例",
+  "/system": "系统管理"
+};
+
+/** 展开指定路由所属的菜单分组 */
+async function expandParentMenu(page: Page, path: string) {
+  const group = MENU_GROUP[Object.keys(MENU_GROUP).find(key => path.startsWith(key)) ?? ""];
+  if (!group) return;
+  await page
+    .locator(".el-menu")
+    .getByRole("menuitem", { name: group, exact: true })
+    .click();
+}
+
 /** 等待列表数据加载完成 */
 async function waitPageSettled(page: Page) {
   await expect(page.locator(".el-loading-mask")).toHaveCount(0);
@@ -102,13 +128,10 @@ async function visitAllMenusBySidebar(page: Page) {
   for (const route of MENU_ROUTES) {
     const menu = page
       .locator(".el-menu")
-      .getByRole("menuitem", { name: route.title, exact: true });
+      .getByRole("menuitem", { name: route.menu ?? route.title, exact: true });
     if (!(await menu.isVisible())) {
-      // 子菜单未展开时先点开父级
-      await page
-        .locator(".el-menu")
-        .getByRole("menuitem", { name: SUB_MENU_PARENT, exact: true })
-        .click();
+      // 子菜单未展开时先点开所属分组（基础数据 / 系统管理）
+      await expandParentMenu(page, route.path);
       await expect(menu).toBeVisible();
     }
     await menu.click();

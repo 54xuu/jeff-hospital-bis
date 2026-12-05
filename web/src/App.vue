@@ -14,7 +14,7 @@ import { useGlobal, useWatermark } from "@pureadmin/utils";
 import { defineComponent, computed, watch, nextTick } from "vue";
 import { ReDialog, closeAllDialog } from "@/components/ReDialog";
 import { ReDrawer, closeAllDrawer } from "@/components/ReDrawer";
-import en from "element-plus/es/locale/lang/en";
+import { useUserStoreHook } from "@/store/modules/user";
 import zhCn from "element-plus/es/locale/lang/zh-cn";
 
 export default defineComponent({
@@ -30,10 +30,16 @@ export default defineComponent({
     const { setWatermark, clear } = useWatermark();
     const { $storage } = useGlobal<GlobalPropertiesApi>();
     const watermarkEnable = computed(() => $storage.configure?.watermark);
-    const watermarkText = computed(() => $storage.configure?.watermarkText);
-    const currentLocale = computed(() => {
-      return $storage.locale?.locale === "zh" ? zhCn : en;
+    const watermarkText = computed(() => {
+      const configured = $storage.configure?.watermarkText;
+      if (configured) return configured;
+      // 未配置时默认显示当前用户姓名与账号，便于追溯截图与打印件
+      const user = useUserStoreHook();
+      if (!user.username) return "";
+      return `${user.displayName || user.username}（${user.username}）`;
     });
+    // 交付版只提供简体中文
+    const currentLocale = computed(() => zhCn);
 
     router.beforeEach(() => {
       closeAllDialog();
