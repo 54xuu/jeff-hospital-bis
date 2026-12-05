@@ -3,6 +3,7 @@ package com.jeff.bis.hospital.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.jeff.bis.framework.audit.BisAudit;
 import com.jeff.bis.framework.common.BizException;
 import com.jeff.bis.framework.common.ErrorCode;
 import com.jeff.bis.framework.common.PageResult;
@@ -92,6 +93,7 @@ public class HospitalServiceImpl implements HospitalService {
     }
 
     @Override
+    @BisAudit(action = "hospital:create", targetType = "hospital")
     @Transactional
     public HospitalVO create(HospitalSaveRequest request) {
         requireSuperAdmin("仅超级管理员可新增医院");
@@ -120,6 +122,7 @@ public class HospitalServiceImpl implements HospitalService {
     }
 
     @Override
+    @BisAudit(action = "hospital:update", targetType = "hospital", targetId = "#id")
     @Transactional
     public HospitalVO update(Long id, HospitalSaveRequest request) {
         HospitalDO existing = requireHospital(id);
@@ -144,6 +147,7 @@ public class HospitalServiceImpl implements HospitalService {
     }
 
     @Override
+    @BisAudit(action = "hospital:status", targetType = "hospital", targetId = "#id")
     @Transactional
     public void updateStatus(Long id, Integer status) {
         requireHospital(id);
@@ -156,6 +160,7 @@ public class HospitalServiceImpl implements HospitalService {
     }
 
     @Override
+    @BisAudit(action = "hospital:delete", targetType = "hospital", targetId = "#id")
     @Transactional
     public void delete(Long id) {
         requireHospital(id);

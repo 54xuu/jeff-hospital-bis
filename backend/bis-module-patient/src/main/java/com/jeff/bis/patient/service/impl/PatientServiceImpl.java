@@ -51,7 +51,6 @@ public class PatientServiceImpl implements PatientService {
     }
 
     @Override
-    @BisAudit(action = "patient:view", targetType = "patient")
     public PageResult<PatientVO> page(PatientPageQuery query) {
         LambdaQueryWrapper<PatientDO> wrapper = new LambdaQueryWrapper<>();
         if (query.getHospitalId() != null) {

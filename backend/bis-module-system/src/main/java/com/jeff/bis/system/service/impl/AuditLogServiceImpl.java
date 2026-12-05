@@ -53,6 +53,12 @@ public class AuditLogServiceImpl implements AuditLogService {
             entity.setTargetId(record.targetId());
             entity.setResult(record.result() == null ? null : record.result().name());
             entity.setDetail(truncate(record.detail()));
+            entity.setOperatorId(record.operatorId());
+            entity.setClientIp(truncate(record.clientIp()));
+            entity.setUserAgent(truncate(record.userAgent()));
+            entity.setHospitalId(record.hospitalId());
+            entity.setErrorType(truncate(record.errorType()));
+            entity.setDurationMs(record.durationMs() == null ? null : record.durationMs().intValue());
             entity.setCreateTime(record.occurredAt() == null ? LocalDateTime.now() : record.occurredAt());
             auditLogMapper.insert(entity);
         } catch (Exception ex) {
@@ -76,7 +82,8 @@ public class AuditLogServiceImpl implements AuditLogService {
             wrapper.and(condition -> condition
                     .like(SysAuditLogDO::getOperator, keyword)
                     .or().like(SysAuditLogDO::getAction, keyword)
-                    .or().like(SysAuditLogDO::getTargetId, keyword));
+                    .or().like(SysAuditLogDO::getTargetId, keyword)
+                    .or().like(SysAuditLogDO::getClientIp, keyword));
         }
         if (StringUtils.hasText(query.getAction())) {
             wrapper.eq(SysAuditLogDO::getAction, query.getAction().trim());
@@ -101,16 +108,19 @@ public class AuditLogServiceImpl implements AuditLogService {
         String target = StringUtils.hasText(entity.getTargetType())
                 ? entity.getTargetType() + (StringUtils.hasText(entity.getTargetId()) ? ":" + entity.getTargetId() : "")
                 : entity.getTargetId();
-        return new AuditLogVO(entity.getId(), entity.getOperator(), entity.getAction(), entity.getTargetType(),
-                entity.getTargetId(), target, entity.getResult(), entity.getDetail(), entity.getDetail(),
-                entity.getCreateTime(), entity.getCreateTime());
+        return new AuditLogVO(entity.getId(), entity.getOperator(), entity.getOperatorId(), entity.getAction(),
+                entity.getTargetType(), entity.getTargetId(), target, entity.getResult(), entity.getErrorType(),
+                entity.getDetail(), entity.getClientIp(), entity.getUserAgent(), entity.getHospitalId(),
+                entity.getDurationMs(), entity.getCreateTime());
     }
 
-    private static String truncate(String detail) {
-        if (detail == null || detail.length() <= MAX_DETAIL_LENGTH) {
-            return detail;
-        }
-        return detail.substring(0, MAX_DETAIL_LENGTH);
+    /**
+     * 按列宽截断：detail 500、IP 64、UA 255、错误类型 128。
+     */
+    private static String truncate(String value) {
+        return value == null || value.length() <= MAX_DETAIL_LENGTH
+                ? value
+                : value.substring(0, MAX_DETAIL_LENGTH);
     }
 
     /**

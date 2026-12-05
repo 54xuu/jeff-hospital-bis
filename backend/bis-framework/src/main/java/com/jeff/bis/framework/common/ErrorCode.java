@@ -14,6 +14,7 @@ public enum ErrorCode {
     UNAUTHORIZED(401, 401, "未登录或会话已失效"),
     FORBIDDEN(403, 403, "没有访问权限"),
     NOT_FOUND(404, 404, "资源不存在"),
+    METHOD_NOT_ALLOWED(405, 405, "不支持的请求方法"),
     CONFLICT(409, 409, "数据冲突"),
     INTERNAL_ERROR(500, 500, "系统内部错误"),
     BIZ_ERROR(1000, 200, "业务处理失败");

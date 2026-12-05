@@ -113,7 +113,7 @@
   - 验收：`cd backend && set -a && . ../deploy/.env && set +a && ./mvnw -q -Pdm-it verify` 通过，覆盖非超管只见授权医院、按 ID 读外院为空、未注册表报错、超管不限。
   - 提交：`feat: 医院数据自动隔离与达梦集成测试`
   - 依赖：G7
-- [ ] G9 审计增强与异常处理
+- [x] G9 审计增强与异常处理
   - 开发：V8 给 `SYS_AUDIT_LOG` 增加操作者 ID、客户端 IP、终端、医院、错误类型、耗时；医院与科室写操作接入 `@BisAudit`（后续模块在各自目标内接入）；去掉 `PatientServiceImpl.page` 的审计；切面移到事务之外，失败原因落库；`AuditLogVO` 去掉重复字段；`GlobalExceptionHandler` 补 405、缺参、类型不匹配；校验消息固定为中文。
   - 验收：`./mvnw -q test` 通过；`.tmp/verify/g9-audit.sh` 断言翻页不产生审计、改科室产生含 IP 的审计、错误方法返回 405。
   - 提交：`feat: 完善审计字段与覆盖范围并补齐异常处理`

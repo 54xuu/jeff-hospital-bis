@@ -14,7 +14,7 @@ defineOptions({
 });
 
 const columns: Array<BisTableColumn> = [
-  { prop: "operateTime", label: "发生时间", width: 170, slot: "operateTime" },
+  { prop: "createTime", label: "发生时间", width: 170, slot: "createTime" },
   { prop: "operator", label: "操作者", width: 130 },
   { prop: "action", label: "动作", width: 160 },
   { prop: "target", label: "对象", minWidth: 200, showOverflowTooltip: true },
@@ -150,8 +150,8 @@ onMounted(() => {
         @update:page-size="handlePageSize"
         @change="loadData"
       >
-        <template #operateTime="{ row }">
-          {{ formatTime(row.operateTime) }}
+        <template #createTime="{ row }">
+          {{ formatTime(row.createTime) }}
         </template>
         <template #result="{ row }">
           <el-tag :type="row.result === 'SUCCESS' ? 'success' : 'danger'">

@@ -8,6 +8,7 @@ import com.jeff.bis.dept.service.DeptService;
 import com.jeff.bis.dept.vo.DeptSaveRequest;
 import com.jeff.bis.dept.vo.DeptTreeQuery;
 import com.jeff.bis.dept.vo.DeptVO;
+import com.jeff.bis.framework.audit.BisAudit;
 import com.jeff.bis.framework.common.BizException;
 import com.jeff.bis.framework.common.ErrorCode;
 import com.jeff.bis.system.security.CurrentUserService;
@@ -77,6 +78,7 @@ public class DeptServiceImpl implements DeptService {
     }
 
     @Override
+    @BisAudit(action = "dept:create", targetType = "dept")
     @Transactional
     public DeptVO create(DeptSaveRequest request) {
         Long hospitalId = request.hospitalId();
@@ -106,6 +108,7 @@ public class DeptServiceImpl implements DeptService {
     }
 
     @Override
+    @BisAudit(action = "dept:update", targetType = "dept", targetId = "#id")
     @Transactional
     public DeptVO update(Long id, DeptSaveRequest request) {
         DeptDO existing = requireDept(id);
@@ -132,6 +135,7 @@ public class DeptServiceImpl implements DeptService {
     }
 
     @Override
+    @BisAudit(action = "dept:status", targetType = "dept", targetId = "#id")
     @Transactional
     public void updateStatus(Long id, Integer status) {
         DeptDO existing = requireDept(id);
@@ -144,6 +148,7 @@ public class DeptServiceImpl implements DeptService {
     }
 
     @Override
+    @BisAudit(action = "dept:delete", targetType = "dept", targetId = "#id")
     @Transactional
     public void delete(Long id) {
         DeptDO existing = requireDept(id);

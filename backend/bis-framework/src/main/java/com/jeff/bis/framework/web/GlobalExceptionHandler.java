@@ -14,7 +14,10 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -65,6 +68,35 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleConstraintViolation(ConstraintViolationException ex) {
         return build(ErrorCode.BAD_REQUEST, "参数校验失败：" + ex.getMessage());
+    }
+
+    /**
+     * 请求方法不支持（例如对只读接口发 POST、对已删除的接口发旧方法）：405，而不是 500 或 404。
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        String supported = ex.getSupportedHttpMethods() == null ? "" : ex.getSupportedHttpMethods().stream()
+                .map(Object::toString).sorted().collect(Collectors.joining("、"));
+        String message = supported.isEmpty()
+                ? "不支持的请求方法：" + ex.getMethod()
+                : "不支持的请求方法：" + ex.getMethod() + "，该接口只支持 " + supported;
+        return build(ErrorCode.METHOD_NOT_ALLOWED, message);
+    }
+
+    /**
+     * 缺少必需的请求参数：400 并指出参数名。
+     */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingParameter(MissingServletRequestParameterException ex) {
+        return build(ErrorCode.BAD_REQUEST, "缺少必需的参数：" + ex.getParameterName());
+    }
+
+    /**
+     * 参数类型不匹配（如 ID 传了非数字、日期格式错误）：400 并指出参数名。
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return build(ErrorCode.BAD_REQUEST, "参数类型不正确：" + ex.getName());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -161,7 +193,14 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.joining("；"));
     }
 
+    /**
+     * 单条字段错误：类型转换失败时 Spring 的默认消息是英文（含 Java 类名与原始输入），
+     * 这里统一换成中文提示，避免把英文与内部细节暴露给用户。
+     */
     private String formatFieldError(FieldError fieldError) {
+        if ("typeMismatch".equals(fieldError.getCode())) {
+            return fieldError.getField() + " 类型不正确";
+        }
         return fieldError.getField() + " " + fieldError.getDefaultMessage();
     }
 

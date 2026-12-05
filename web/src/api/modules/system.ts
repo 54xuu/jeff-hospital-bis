@@ -108,13 +108,19 @@ export interface AuditLogItem {
   target?: string;
   /** 结果：SUCCESS / FAILURE */
   result?: string;
+  /** 失败时的异常类型 */
+  errorType?: string;
   /** 补充说明 */
   detail?: string;
-  /** 补充说明（与 `detail` 同值） */
-  remark?: string;
+  /** 客户端 IP */
+  clientIp?: string;
+  /** 客户端标识 */
+  userAgent?: string;
+  /** 操作发生时的默认医院 */
+  hospitalId?: string;
+  /** 处理耗时（毫秒） */
+  durationMs?: number;
   /** 发生时间 */
-  operateTime?: string;
-  /** 发生时间（与 `operateTime` 同值） */
   createTime?: string;
 }
 

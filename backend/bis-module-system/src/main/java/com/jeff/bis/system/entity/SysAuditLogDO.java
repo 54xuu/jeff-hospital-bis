@@ -20,6 +20,12 @@ public class SysAuditLogDO {
     private String targetId;
     private String result;
     private String detail;
+    private Long operatorId;
+    private String clientIp;
+    private String userAgent;
+    private Long hospitalId;
+    private String errorType;
+    private Integer durationMs;
     private LocalDateTime createTime;
 
     public Long getId() {
@@ -68,6 +74,54 @@ public class SysAuditLogDO {
 
     public void setResult(String result) {
         this.result = result;
+    }
+
+    public Long getOperatorId() {
+        return operatorId;
+    }
+
+    public void setOperatorId(Long operatorId) {
+        this.operatorId = operatorId;
+    }
+
+    public String getClientIp() {
+        return clientIp;
+    }
+
+    public void setClientIp(String clientIp) {
+        this.clientIp = clientIp;
+    }
+
+    public String getUserAgent() {
+        return userAgent;
+    }
+
+    public void setUserAgent(String userAgent) {
+        this.userAgent = userAgent;
+    }
+
+    public Long getHospitalId() {
+        return hospitalId;
+    }
+
+    public void setHospitalId(Long hospitalId) {
+        this.hospitalId = hospitalId;
+    }
+
+    public String getErrorType() {
+        return errorType;
+    }
+
+    public void setErrorType(String errorType) {
+        this.errorType = errorType;
+    }
+
+    public Integer getDurationMs() {
+        return durationMs;
+    }
+
+    public void setDurationMs(Integer durationMs) {
+        this.durationMs = durationMs;
     }
 
     public String getDetail() {
