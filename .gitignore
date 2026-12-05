@@ -6,7 +6,8 @@ dist-ssr/
 build/
 *.class
 *.jar
-!.mvn/wrapper/maven-wrapper.jar
+# Maven Wrapper 需要随仓库提交，保证离线环境下也能执行 ./mvnw
+!backend/.mvn/wrapper/maven-wrapper.jar
 
 # 临时文件与一次性脚本
 .tmp/
