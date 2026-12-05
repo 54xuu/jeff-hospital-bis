@@ -93,7 +93,7 @@
   - 验收：本地库 `BIS_SCHEMA_VERSION` 含 V7；`./mvnw -q test` 与 `pnpm test:e2e` 通过。
   - 提交：`refactor: 迁移脚本归位并统一表命名与接口`
   - 依赖：G3
-- [ ] G5 命名空间与会话过期
+- [x] G5 命名空间与会话过期
   - 开发：新增 `BIS_APP_KEY`（默认 `bis`），派生 Cookie 名、Redis 与缓存前缀；`platform-config.json` 增 `AppKey`，驱动前端本地存储键与命名空间。实测会话滑动过期，不生效则调整 `save-mode` 或在请求时刷新最后访问时间。
   - 验收：`.tmp/verify/g5-session.sh` 在 `BIS_SESSION_TIMEOUT=1m` 的临时实例上断言登录后 40 秒、80 秒访问 `/me` 为 200，150 秒后为 401，且 Cookie 名为 `<APP_KEY>_SESSION`。
   - 提交：`fix: 应用命名空间可配置并保证会话滑动过期`

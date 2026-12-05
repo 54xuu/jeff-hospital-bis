@@ -1,5 +1,6 @@
 package com.jeff.bis.system.service.impl;
 
+import com.jeff.bis.framework.common.BisAppProperties;
 import com.jeff.bis.framework.security.BisSecurityProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,7 +45,7 @@ class LoginLockServiceImplTest {
         BisSecurityProperties properties = new BisSecurityProperties();
         properties.getLogin().setMaxFailAttempts(5);
         properties.getLogin().setLockMinutes(15);
-        loginLockService = new LoginLockServiceImpl(redisTemplate, properties);
+        loginLockService = new LoginLockServiceImpl(redisTemplate, properties, new BisAppProperties());
     }
 
     @Test
@@ -99,5 +100,22 @@ class LoginLockServiceImplTest {
         loginLockService.recordFailure(longUsername);
 
         verify(valueOperations).increment("bis:login:fail:" + "u".repeat(64));
+    }
+
+    @Test
+    void keysFollowApplicationKey() {
+        BisSecurityProperties properties = new BisSecurityProperties();
+        properties.getLogin().setMaxFailAttempts(5);
+        properties.getLogin().setLockMinutes(15);
+        BisAppProperties appProperties = new BisAppProperties();
+        appProperties.setKey("his_portal");
+        appProperties.afterPropertiesSet();
+        LoginLockServiceImpl service = new LoginLockServiceImpl(redisTemplate, properties, appProperties);
+        when(redisTemplate.getExpire("his_portal:login:lock:tester", TimeUnit.SECONDS)).thenReturn(30L);
+
+        assertThat(service.remainingLockSeconds(USERNAME)).isEqualTo(30L);
+        service.clear(USERNAME);
+
+        verify(redisTemplate).delete(List.of("his_portal:login:fail:tester", "his_portal:login:lock:tester"));
     }
 }

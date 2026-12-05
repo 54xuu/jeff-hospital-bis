@@ -49,4 +49,5 @@ spring:
       time-to-live: ${BIS_CACHE_TTL:10m}
       cache-null-values: false
       use-key-prefix: true
-      key-prefix: "bis:cache:"
+      # 缓存键前缀由应用标识派生：<key>:cache:
+      key-prefix: "${bis.app.key}:cache:"

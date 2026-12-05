@@ -77,6 +77,11 @@ declare global {
   interface PlatformConfigs {
     Version?: string;
     Title?: string;
+    /**
+     * 应用标识：必须与后端环境变量 `BIS_APP_KEY` 一致，
+     * 派生本地存储键与命名空间（`<AppKey>-`）
+     */
+    AppKey?: string;
     FixedHeader?: boolean;
     HiddenSideBar?: boolean;
     MultiTagsCache?: boolean;

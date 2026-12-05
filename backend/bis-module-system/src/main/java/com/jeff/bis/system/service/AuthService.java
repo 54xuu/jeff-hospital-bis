@@ -11,7 +11,7 @@ import jakarta.servlet.http.HttpServletResponse;
 public interface AuthService {
 
     /**
-     * 登录并建立 Redis 会话（Cookie {@code BIS_SESSION}）。
+     * 登录并建立 Redis 会话（Cookie 名为 {@code <应用标识>_SESSION}，应用标识见 BisAppProperties）。
      *
      * <p>失败一律抛出业务异常（HTTP 200 + {@code code != 0} + 具体原因），不使用 HTTP 401，
      * 便于前端展示「用户名或密码错误」「账号已停用」「账号锁定 N 分钟」。

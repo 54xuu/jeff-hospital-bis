@@ -94,9 +94,10 @@ cd deploy
 ```bash
 cd backend
 ./mvnw -q clean package
-cd .. && set -a && . deploy/.env && set +a
-java -jar backend/bis-server/target/bis-server-1.0.0.jar
+cd .. && deploy/run-backend.sh
 ```
+
+`run-backend.sh` 只把 `deploy/.env` 中应用运行所需的变量导出给后端进程，SYSDBA 口令不会进入后端环境；详见 `deploy/README.md`。
 
 启动自检覆盖数据库连通、迁移状态与 Redis 连通。
 
@@ -138,6 +139,7 @@ pnpm dev
 
 | 配置点 | 位置 | 说明 |
 | --- | --- | --- |
+| 应用标识 | 后端环境变量 `BIS_APP_KEY` 与 `web/public/platform-config.json` 的 `AppKey` | 两处必须相同。派生会话 Cookie 名、Redis 键前缀与浏览器本地存储键；同一浏览器域或同一 Redis 下部署多个系统时必须各不相同（小写字母开头，2～32 位） |
 | 系统名称 / 浏览器标题 | `web/public/platform-config.json` 的 `Title` | 登录页与浏览器标题都取这里 |
 | 主题色 | `web/public/platform-config.json` 的 `EpThemeColor` | 必须与 logo 配色一致 |
 | logo | `web/public/logo.svg` | 字母 BIS + 医疗元素，配色跟随 `EpThemeColor` |

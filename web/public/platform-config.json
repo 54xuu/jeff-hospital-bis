@@ -1,6 +1,7 @@
 {
   "Version": "1.0.0",
   "Title": "医院基础信息系统",
+  "AppKey": "bis",
   "FixedHeader": true,
   "HiddenSideBar": false,
   "MultiTagsCache": false,
@@ -23,6 +24,5 @@
   "MenuArrowIconNoTransition": false,
   "CachingAsyncRoutes": false,
   "TooltipEffect": "light",
-  "ResponsiveStorageNameSpace": "responsive-",
   "MenuSearchHistory": 6
 }

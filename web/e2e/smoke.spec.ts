@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 /**
@@ -27,6 +27,11 @@ const SUB_MENU_PARENT = "系统管理";
 
 /** 冒烟截图目录（web/test-results，已被仓库根 .gitignore 忽略） */
 const SMOKE_SHOTS_DIR = resolve(process.cwd(), "test-results/screenshots");
+
+/** 应用标识：驱动本地存储键（<AppKey>-…）与会话 Cookie 名（<AppKey>_SESSION），与后端 BIS_APP_KEY 一致 */
+const APP_KEY: string = JSON.parse(
+  readFileSync(resolve(process.cwd(), "public/platform-config.json"), "utf8")
+).AppKey;
 
 /** 固定视口验收截图目录（项目根 .tmp/final-shots，已被 .gitignore 忽略） */
 const FINAL_SHOTS_DIR = resolve(
@@ -121,6 +126,14 @@ test.describe("BIS 前端冒烟", () => {
     const { consoleErrors, serverErrors } = attachGuards(page);
 
     await login(page);
+    // 0. 应用标识派生命名空间：用户快照键 <AppKey>-user-info，会话 Cookie <AppKey>_SESSION 且为 HttpOnly
+    const storageKeys = await page.evaluate(() => Object.keys(localStorage));
+    expect(storageKeys).toContain(`${APP_KEY}-user-info`);
+    expect(storageKeys.filter(key => key.startsWith("responsive-"))).toEqual([]);
+    const sessionCookie = (await page.context().cookies()).find(
+      item => item.name === `${APP_KEY}_SESSION`
+    );
+    expect(sessionCookie?.httpOnly).toBe(true);
     // 1. 侧边栏菜单点击遍历
     await visitAllMenusBySidebar(page);
     // 2. 直接路由遍历并逐条截图留档

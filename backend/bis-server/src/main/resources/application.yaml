@@ -7,7 +7,8 @@ server:
     session:
       timeout: ${BIS_SESSION_TIMEOUT:30m}
       cookie:
-        name: BIS_SESSION
+        # 会话 Cookie 名由应用标识派生：<key>_SESSION
+        name: ${bis.app.key}_SESSION
         http-only: true
         same-site: lax
         path: /
@@ -37,11 +38,11 @@ spring:
       password: ${BIS_REDIS_PASSWORD:}
       database: ${BIS_REDIS_DATABASE:0}
   session:
-    # 会话存 Redis；Cookie 名与属性见 server.servlet.session.cookie
+    # 会话存 Redis，键前缀为 <应用标识>:session；Cookie 名与属性见 server.servlet.session.cookie
     timeout: ${BIS_SESSION_TIMEOUT:30m}
     data:
       redis:
-        namespace: bis:session
+        namespace: ${bis.app.key}:session
 
 mybatis-plus:
   configuration:
@@ -56,6 +57,11 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 bis:
+  app:
+    # 应用标识：派生会话 Cookie 名（<key>_SESSION）与 Redis 键前缀（<key>:…）。
+    # 同一浏览器域或同一 Redis 下部署多个系统时必须各不相同，并与前端 platform-config.json 的 AppKey 保持一致。
+    # 只允许小写字母开头的 2～32 位小写字母、数字、下划线或中划线。
+    key: ${BIS_APP_KEY:bis}
   security:
     # 骨架默认只放行健康检查（匿名只返回 status，不含依赖细节）；登录、登出接口由系统管理模块加入 permit-paths
     csrf-enabled: false

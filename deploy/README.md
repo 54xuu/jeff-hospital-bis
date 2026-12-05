@@ -143,6 +143,7 @@ cp .env.example .env
 | `BIS_MIG_USER` / `BIS_MIG_PASSWORD` | 迁移账号，固定 `BIS_MIG`，可 DDL |
 | `BIS_REDIS_HOST` / `BIS_REDIS_PORT` / `BIS_REDIS_PASSWORD` / `BIS_REDIS_DATABASE` | Redis 连接与库号 |
 | `BIS_ADMIN_USERNAME` / `BIS_ADMIN_PASSWORD` | 后端首次启动初始化管理员用 |
+| `BIS_APP_KEY` | 应用标识，默认 `bis`，可选。派生会话 Cookie 名（`<key>_SESSION`）与 Redis 键前缀（`<key>:…`）；同一浏览器域或同一 Redis 下部署多个系统时必须各不相同，并与 `web/public/platform-config.json` 的 `AppKey` 保持一致 |
 
 口令请只用大小写字母、数字与 `_`；**不要**使用 `&`、`$`、`'`、`"`、`` ` ``、`\` 与空格（compose 与 disql 的变量替换会受影响，`init-db.sh` 会直接报错拦截）。`.env` 已被 `.gitignore` 忽略，不要提交。
 

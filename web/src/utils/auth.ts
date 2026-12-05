@@ -1,4 +1,5 @@
 import { storageLocal, isString, isIncludeAllChildren } from "@pureadmin/utils";
+import { appKey } from "@/config";
 
 /** 用户被授权的医院（雪花 ID，JSON 中为字符串） */
 export interface HospitalBrief {
@@ -23,25 +24,29 @@ export interface UserSnapshot {
   defaultHospitalId: string;
 }
 
-/** 本地用户快照的存储 key */
-export const userKey = "bis-user-info";
+/**
+ * 本地用户快照的存储键：`<AppKey>-user-info`。
+ * AppKey 取自 `platform-config.json`，复制底座生成新系统时随 AppKey 一起切换，
+ * 与后端的会话 Cookie 名（`<AppKey>_SESSION`）同源。
+ */
+export const getUserKey = () => `${appKey()}-user-info`;
 
 /** 超级管理员权限码 */
 export const allPerms = "*:*:*";
 
 /** 读取本地用户快照 */
 export function getUserSnapshot(): UserSnapshot | null {
-  return storageLocal().getItem<UserSnapshot>(userKey) ?? null;
+  return storageLocal().getItem<UserSnapshot>(getUserKey()) ?? null;
 }
 
 /** 写入本地用户快照 */
 export function setUserSnapshot(snapshot: UserSnapshot) {
-  storageLocal().setItem(userKey, snapshot);
+  storageLocal().setItem(getUserKey(), snapshot);
 }
 
 /** 清空本地用户快照 */
 export function removeUserSnapshot() {
-  storageLocal().removeItem(userKey);
+  storageLocal().removeItem(getUserKey());
 }
 
 /** 是否有按钮级别的权限（根据登录接口返回的 `permissions` 字段进行判断） */
