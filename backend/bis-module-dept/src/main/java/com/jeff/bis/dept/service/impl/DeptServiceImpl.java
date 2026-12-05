@@ -153,6 +153,13 @@ public class DeptServiceImpl implements DeptService {
     public void delete(Long id) {
         DeptDO existing = requireDept(id);
         userHospitalService.requireActiveHospital(existing.getHospitalId());
+        // 有下级时拒绝删除：静默删父节点会让下级变成孤立的顶级科室，属于数据错乱
+        long children = deptMapper.selectCount(new LambdaQueryWrapper<DeptDO>()
+                .eq(DeptDO::getParentId, id));
+        if (children > 0) {
+            throw new BizException(ErrorCode.CONFLICT,
+                    "该科室下还有 " + children + " 个下级科室，请先删除或移动下级科室");
+        }
         deptMapper.deleteById(id);
     }
 

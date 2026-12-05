@@ -11,6 +11,8 @@ import com.jeff.bis.patient.constant.PatientPermissions;
 import com.jeff.bis.patient.entity.PatientDO;
 import com.jeff.bis.patient.mapper.PatientMapper;
 import com.jeff.bis.patient.service.PatientService;
+import com.jeff.bis.patient.support.IdCardValidator;
+import com.jeff.bis.patient.support.PinyinCode;
 import com.jeff.bis.patient.support.SensitiveMasker;
 import com.jeff.bis.patient.vo.PatientPageQuery;
 import com.jeff.bis.patient.vo.PatientSaveRequest;
@@ -98,6 +100,7 @@ public class PatientServiceImpl implements PatientService {
         userHospitalService.requireActiveHospital(hospitalId);
         String patientNo = request.patientNo().trim();
         String idNo = trimToNull(request.idNo());
+        validateIdNo(request.idType(), idNo);
         ensurePatientNoAvailable(hospitalId, patientNo, null);
         ensureIdNoAvailable(hospitalId, idNo, null);
         LocalDateTime now = LocalDateTime.now();
@@ -115,6 +118,15 @@ public class PatientServiceImpl implements PatientService {
         entity.setInsuranceNo(trimToNull(request.insuranceNo()));
         entity.setStatus(request.status() == null ? STATUS_ENABLED : request.status());
         entity.setRemark(trimToNull(request.remark()));
+        entity.setPinyinCode(PinyinCode.of(request.name()));
+        entity.setEthnicity(trimToNull(request.ethnicity()));
+        entity.setMaritalStatus(trimToNull(request.maritalStatus()));
+        entity.setOccupation(trimToNull(request.occupation()));
+        entity.setWorkUnit(trimToNull(request.workUnit()));
+        entity.setBloodType(trimToNull(request.bloodType()));
+        entity.setContactName(trimToNull(request.contactName()));
+        entity.setContactPhone(trimToNull(request.contactPhone()));
+        entity.setContactRelation(trimToNull(request.contactRelation()));
         entity.setDeleted(0);
         entity.setCreateBy(operator);
         entity.setCreateTime(now);
@@ -134,7 +146,16 @@ public class PatientServiceImpl implements PatientService {
             throw new BizException(ErrorCode.CONFLICT, "患者所属医院创建后不可修改");
         }
         String patientNo = request.patientNo().trim();
-        String idNo = trimToNull(request.idNo());
+        // 列表接口返回的是脱敏值：客户端原样提交脱敏值时应保留原值，而不是把掩码写进库
+        String idNo = keepIfMasked(trimToNull(request.idNo()), existing.getIdNo(),
+                value -> SensitiveMasker.maskIdNo(value));
+        String phone = keepIfMasked(trimToNull(request.phone()), existing.getPhone(),
+                value -> SensitiveMasker.maskPhone(value));
+        String address = keepIfMasked(trimToNull(request.address()), existing.getAddress(),
+                value -> SensitiveMasker.maskAddress(value));
+        String contactPhone = keepIfMasked(trimToNull(request.contactPhone()), existing.getContactPhone(),
+                value -> SensitiveMasker.maskPhone(value));
+        validateIdNo(request.idType(), idNo);
         ensurePatientNoAvailable(existing.getHospitalId(), patientNo, id);
         ensureIdNoAvailable(existing.getHospitalId(), idNo, id);
         patientMapper.update(null, new LambdaUpdateWrapper<PatientDO>()
@@ -145,9 +166,18 @@ public class PatientServiceImpl implements PatientService {
                 .set(PatientDO::getBirthday, request.birthday())
                 .set(PatientDO::getIdType, trimToNull(request.idType()))
                 .set(PatientDO::getIdNo, idNo)
-                .set(PatientDO::getPhone, trimToNull(request.phone()))
-                .set(PatientDO::getAddress, trimToNull(request.address()))
+                .set(PatientDO::getPhone, phone)
+                .set(PatientDO::getAddress, address)
                 .set(PatientDO::getInsuranceNo, trimToNull(request.insuranceNo()))
+                .set(PatientDO::getPinyinCode, PinyinCode.of(request.name()))
+                .set(PatientDO::getEthnicity, trimToNull(request.ethnicity()))
+                .set(PatientDO::getMaritalStatus, trimToNull(request.maritalStatus()))
+                .set(PatientDO::getOccupation, trimToNull(request.occupation()))
+                .set(PatientDO::getWorkUnit, trimToNull(request.workUnit()))
+                .set(PatientDO::getBloodType, trimToNull(request.bloodType()))
+                .set(PatientDO::getContactName, trimToNull(request.contactName()))
+                .set(PatientDO::getContactPhone, contactPhone)
+                .set(PatientDO::getContactRelation, trimToNull(request.contactRelation()))
                 .set(PatientDO::getStatus, request.status() == null ? existing.getStatus() : request.status())
                 .set(PatientDO::getRemark, trimToNull(request.remark()))
                 .set(PatientDO::getUpdateBy, currentUsername())
@@ -236,11 +266,15 @@ public class PatientServiceImpl implements PatientService {
      */
     static PatientVO toMaskedVO(PatientDO entity) {
         return new PatientVO(entity.getId(), entity.getHospitalId(), entity.getPatientNo(), entity.getName(),
-                entity.getGender(), entity.getBirthday(), entity.getIdType(),
+                entity.getPinyinCode(), entity.getGender(), entity.getBirthday(), PatientVO.ageOf(entity.getBirthday()),
+                entity.getIdType(),
                 SensitiveMasker.maskIdNo(entity.getIdNo()),
                 SensitiveMasker.maskPhone(entity.getPhone()),
                 SensitiveMasker.maskAddress(entity.getAddress()),
-                entity.getInsuranceNo(), entity.getStatus(), entity.getRemark(), entity.getCreateTime());
+                entity.getInsuranceNo(), entity.getEthnicity(), entity.getMaritalStatus(), entity.getOccupation(),
+                entity.getWorkUnit(), entity.getBloodType(), entity.getContactName(),
+                SensitiveMasker.maskPhone(entity.getContactPhone()), entity.getContactRelation(),
+                entity.getStatus(), entity.getRemark(), entity.getCreateTime());
     }
 
     /**
@@ -248,13 +282,37 @@ public class PatientServiceImpl implements PatientService {
      */
     static PatientVO toFullVO(PatientDO entity) {
         return new PatientVO(entity.getId(), entity.getHospitalId(), entity.getPatientNo(), entity.getName(),
-                entity.getGender(), entity.getBirthday(), entity.getIdType(), entity.getIdNo(), entity.getPhone(),
-                entity.getAddress(), entity.getInsuranceNo(), entity.getStatus(), entity.getRemark(),
-                entity.getCreateTime());
+                entity.getPinyinCode(), entity.getGender(), entity.getBirthday(), PatientVO.ageOf(entity.getBirthday()),
+                entity.getIdType(), entity.getIdNo(), entity.getPhone(), entity.getAddress(),
+                entity.getInsuranceNo(), entity.getEthnicity(), entity.getMaritalStatus(), entity.getOccupation(),
+                entity.getWorkUnit(), entity.getBloodType(), entity.getContactName(), entity.getContactPhone(),
+                entity.getContactRelation(), entity.getStatus(), entity.getRemark(), entity.getCreateTime());
+    }
+
+    /**
+     * 证件类型为居民身份证时校验校验位；其余类型只要求长度合法。
+     */
+    private static void validateIdNo(String idType, String idNo) {
+        if (idNo == null || !"id_card".equals(idType)) {
+            return;
+        }
+        if (!IdCardValidator.isValid(idNo)) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "身份证号格式或校验位不正确");
+        }
+    }
+
+    /**
+     * 提交值与原有的脱敏值相同时保留原值（前端编辑页可能拿到的是列表里的脱敏数据）。
+     */
+    private static String keepIfMasked(String submitted, String existing, java.util.function.UnaryOperator<String> masker) {
+        if (submitted == null || existing == null) {
+            return submitted;
+        }
+        return submitted.equals(masker.apply(existing)) ? existing : submitted;
     }
 
     private static String trimToNull(String value) {
-        if (!StringUtils.hasText(value)) {
+        if (value == null || value.isBlank()) {
             return null;
         }
         return value.trim();

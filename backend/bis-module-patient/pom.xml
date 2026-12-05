@@ -17,6 +17,12 @@
     <description>患者管理模块（患者主数据，敏感字段脱敏与访问审计）。</description>
 
     <dependencies>
+        <!-- 汉字转拼音：生成患者姓名拼音码，供快速检索 -->
+        <dependency>
+            <groupId>com.belerweb</groupId>
+            <artifactId>pinyin4j</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>com.jeff.bis</groupId>
             <artifactId>bis-framework</artifactId>

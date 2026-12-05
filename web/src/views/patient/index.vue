@@ -7,6 +7,8 @@ import BisDataTable, {
   type BisTableColumn
 } from "@/components/BisDataTable/index.vue";
 import BisFormDialog from "@/components/BisFormDialog/index.vue";
+import BisDictSelect from "@/components/BisDictSelect/index.vue";
+import BisDictTag from "@/components/BisDictTag/index.vue";
 import {
   createPatient,
   deletePatient,
@@ -30,14 +32,6 @@ const canDelete = hasPerms("patient:delete");
 /** 无 `patient:detail` 时列表只有脱敏值，不能用于编辑，也看不到完整值 */
 const canDetail = hasPerms("patient:detail");
 
-const genderOptions = [
-  { label: "男", value: "male" },
-  { label: "女", value: "female" },
-  { label: "未知", value: "unknown" }
-];
-
-const idTypeOptions = ["身份证", "护照", "户口簿", "军官证", "其他"];
-
 const columns: Array<BisTableColumn> = [
   {
     prop: "hospitalId",
@@ -49,8 +43,9 @@ const columns: Array<BisTableColumn> = [
   { prop: "patientNo", label: "患者编号", width: 110 },
   { prop: "name", label: "姓名", width: 90 },
   { prop: "gender", label: "性别", width: 60, slot: "gender" },
+  { prop: "age", label: "年龄", width: 70 },
   { prop: "birthday", label: "出生日期", width: 105 },
-  { prop: "idType", label: "证件类型", width: 90 },
+  { prop: "idType", label: "证件类型", width: 100, slot: "idType" },
   { prop: "idNo", label: "证件号", minWidth: 150, showOverflowTooltip: true },
   { prop: "phone", label: "手机号", width: 120 },
   { prop: "address", label: "地址", minWidth: 150, showOverflowTooltip: true },
@@ -96,6 +91,14 @@ const form = reactive<PatientForm>({
   phone: "",
   address: "",
   insuranceNo: "",
+  ethnicity: undefined,
+  maritalStatus: undefined,
+  occupation: undefined,
+  workUnit: "",
+  bloodType: undefined,
+  contactName: "",
+  contactPhone: "",
+  contactRelation: "",
   status: 1,
   remark: ""
 });
@@ -132,10 +135,6 @@ function errorText(error: unknown) {
 function hospitalName(hospitalId?: string) {
   if (!hospitalId) return "—";
   return hospitalNameMap.value.get(hospitalId) ?? hospitalId;
-}
-
-function genderLabel(gender?: string) {
-  return genderOptions.find(item => item.value === gender)?.label ?? "—";
 }
 
 async function loadHospitals() {
@@ -193,6 +192,14 @@ function resetForm() {
   form.phone = "";
   form.address = "";
   form.insuranceNo = "";
+  form.ethnicity = undefined;
+  form.maritalStatus = undefined;
+  form.occupation = undefined;
+  form.workUnit = "";
+  form.bloodType = undefined;
+  form.contactName = "";
+  form.contactPhone = "";
+  form.contactRelation = "";
   form.status = 1;
   form.remark = "";
 }
@@ -224,6 +231,14 @@ async function handleEdit(row: PatientItem) {
   form.phone = full.phone ?? "";
   form.address = full.address ?? "";
   form.insuranceNo = full.insuranceNo ?? "";
+  form.ethnicity = full.ethnicity;
+  form.maritalStatus = full.maritalStatus;
+  form.occupation = full.occupation;
+  form.workUnit = full.workUnit ?? "";
+  form.bloodType = full.bloodType;
+  form.contactName = full.contactName ?? "";
+  form.contactPhone = full.contactPhone ?? "";
+  form.contactRelation = full.contactRelation ?? "";
   form.status = full.status;
   form.remark = full.remark ?? "";
   dialogTitle.value = "编辑患者";
@@ -350,7 +365,10 @@ onMounted(async () => {
           {{ hospitalName(row.hospitalId) }}
         </template>
         <template #gender="{ row }">
-          {{ genderLabel(row.gender) }}
+          <BisDictTag type-code="gender" :value="row.gender" />
+        </template>
+        <template #idType="{ row }">
+          <BisDictTag type-code="id_type" :value="row.idType" />
         </template>
         <template #status="{ row }">
           <el-tag :type="row.status === 1 ? 'success' : 'info'">
@@ -426,14 +444,11 @@ onMounted(async () => {
         />
       </el-form-item>
       <el-form-item label="性别" prop="gender">
-        <el-select v-model="form.gender" placeholder="请选择性别" clearable>
-          <el-option
-            v-for="item in genderOptions"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
-          />
-        </el-select>
+        <BisDictSelect
+          v-model="form.gender"
+          type-code="gender"
+          placeholder="请选择性别"
+        />
       </el-form-item>
       <el-form-item label="出生日期" prop="birthday">
         <el-date-picker
@@ -444,20 +459,11 @@ onMounted(async () => {
         />
       </el-form-item>
       <el-form-item label="证件类型" prop="idType">
-        <el-select
+        <BisDictSelect
           v-model="form.idType"
-          placeholder="请选择或输入证件类型"
-          clearable
-          filterable
-          allow-create
-        >
-          <el-option
-            v-for="item in idTypeOptions"
-            :key="item"
-            :label="item"
-            :value="item"
-          />
-        </el-select>
+          type-code="id_type"
+          placeholder="请选择证件类型"
+        />
       </el-form-item>
       <el-form-item label="证件号" prop="idNo">
         <el-input
@@ -485,6 +491,62 @@ onMounted(async () => {
           v-model="form.insuranceNo"
           placeholder="请输入医保号"
           maxlength="64"
+        />
+      </el-form-item>
+      <el-form-item label="民族" prop="ethnicity">
+        <BisDictSelect
+          v-model="form.ethnicity"
+          type-code="ethnicity"
+          placeholder="请选择民族"
+        />
+      </el-form-item>
+      <el-form-item label="婚姻状况" prop="maritalStatus">
+        <BisDictSelect
+          v-model="form.maritalStatus"
+          type-code="marital_status"
+          placeholder="请选择婚姻状况"
+        />
+      </el-form-item>
+      <el-form-item label="职业" prop="occupation">
+        <BisDictSelect
+          v-model="form.occupation"
+          type-code="occupation"
+          placeholder="请选择职业"
+        />
+      </el-form-item>
+      <el-form-item label="工作单位" prop="workUnit">
+        <el-input
+          v-model="form.workUnit"
+          placeholder="请输入工作单位"
+          maxlength="255"
+        />
+      </el-form-item>
+      <el-form-item label="血型" prop="bloodType">
+        <BisDictSelect
+          v-model="form.bloodType"
+          type-code="blood_type"
+          placeholder="请选择血型"
+        />
+      </el-form-item>
+      <el-form-item label="联系人" prop="contactName">
+        <el-input
+          v-model="form.contactName"
+          placeholder="请输入联系人姓名"
+          maxlength="64"
+        />
+      </el-form-item>
+      <el-form-item label="联系人电话" prop="contactPhone">
+        <el-input
+          v-model="form.contactPhone"
+          placeholder="请输入联系人手机号"
+          maxlength="11"
+        />
+      </el-form-item>
+      <el-form-item label="与患者关系" prop="contactRelation">
+        <el-input
+          v-model="form.contactRelation"
+          placeholder="如 配偶、子女"
+          maxlength="32"
         />
       </el-form-item>
       <el-form-item label="状态" prop="status">
@@ -522,13 +584,16 @@ onMounted(async () => {
             {{ detail.name }}
           </el-descriptions-item>
           <el-descriptions-item label="性别">
-            {{ genderLabel(detail.gender) }}
+            <BisDictTag type-code="gender" :value="detail.gender" />
           </el-descriptions-item>
           <el-descriptions-item label="出生日期">
             {{ detail.birthday || "—" }}
           </el-descriptions-item>
+          <el-descriptions-item label="年龄">
+            {{ detail.age ?? "—" }}
+          </el-descriptions-item>
           <el-descriptions-item label="证件类型">
-            {{ detail.idType || "—" }}
+            <BisDictTag type-code="id_type" :value="detail.idType" />
           </el-descriptions-item>
           <el-descriptions-item label="证件号">
             {{ detail.idNo || "—" }}
@@ -541,6 +606,33 @@ onMounted(async () => {
           </el-descriptions-item>
           <el-descriptions-item label="医保号">
             {{ detail.insuranceNo || "—" }}
+          </el-descriptions-item>
+          <el-descriptions-item label="民族">
+            <BisDictTag type-code="ethnicity" :value="detail.ethnicity" />
+          </el-descriptions-item>
+          <el-descriptions-item label="婚姻状况">
+            <BisDictTag
+              type-code="marital_status"
+              :value="detail.maritalStatus"
+            />
+          </el-descriptions-item>
+          <el-descriptions-item label="职业">
+            <BisDictTag type-code="occupation" :value="detail.occupation" />
+          </el-descriptions-item>
+          <el-descriptions-item label="工作单位">
+            {{ detail.workUnit || "—" }}
+          </el-descriptions-item>
+          <el-descriptions-item label="血型">
+            <BisDictTag type-code="blood_type" :value="detail.bloodType" />
+          </el-descriptions-item>
+          <el-descriptions-item label="联系人">
+            {{ detail.contactName || "—" }}
+          </el-descriptions-item>
+          <el-descriptions-item label="联系人电话">
+            {{ detail.contactPhone || "—" }}
+          </el-descriptions-item>
+          <el-descriptions-item label="与患者关系">
+            {{ detail.contactRelation || "—" }}
           </el-descriptions-item>
           <el-descriptions-item label="状态">
             {{ detail.status === 1 ? "启用" : "停用" }}

@@ -24,6 +24,14 @@ import java.time.LocalDate;
  * @param insuranceNo 医保号
  * @param status      状态：1 启用 / 0 停用，缺省启用
  * @param remark      备注
+ * @param ethnicity   民族（字典 ethnicity）
+ * @param maritalStatus 婚姻状况（字典 marital_status）
+ * @param occupation  职业（字典 occupation）
+ * @param workUnit    工作单位
+ * @param bloodType   血型（字典 blood_type）
+ * @param contactName 联系人姓名
+ * @param contactPhone 联系人电话
+ * @param contactRelation 与患者关系
  */
 public record PatientSaveRequest(
 
@@ -50,7 +58,8 @@ public record PatientSaveRequest(
         @Size(max = 64, message = "证件号长度不能超过 64")
         String idNo,
 
-        @Size(max = 32, message = "手机号长度不能超过 32")
+        @Pattern(regexp = "^(1[3-9]\\d{9}|1\\d{2}\\*{4}\\d{4})?$",
+                message = "手机号格式不正确，应为 11 位手机号")
         String phone,
 
         @Size(max = 255, message = "地址长度不能超过 255")
@@ -64,5 +73,30 @@ public record PatientSaveRequest(
         Integer status,
 
         @Size(max = 255, message = "备注长度不能超过 255")
-        String remark) {
+        String remark,
+
+        @Size(max = 32, message = "民族长度不能超过 32")
+        String ethnicity,
+
+        @Size(max = 32, message = "婚姻状况长度不能超过 32")
+        String maritalStatus,
+
+        @Size(max = 32, message = "职业长度不能超过 32")
+        String occupation,
+
+        @Size(max = 255, message = "工作单位长度不能超过 255")
+        String workUnit,
+
+        @Size(max = 16, message = "血型长度不能超过 16")
+        String bloodType,
+
+        @Size(max = 64, message = "联系人姓名长度不能超过 64")
+        String contactName,
+
+        @Pattern(regexp = "^(1[3-9]\\d{9}|1\\d{2}\\*{4}\\d{4})?$",
+                message = "联系人电话格式不正确，应为 11 位手机号")
+        String contactPhone,
+
+        @Size(max = 32, message = "与患者关系长度不能超过 32")
+        String contactRelation) {
 }

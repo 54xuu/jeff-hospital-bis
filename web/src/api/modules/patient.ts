@@ -27,6 +27,26 @@ export interface PatientItem {
   address?: string;
   /** 医保号 */
   insuranceNo?: string;
+  /** 姓名拼音码（后端生成） */
+  pinyinCode?: string;
+  /** 年龄（后端按出生日期计算） */
+  age?: number;
+  /** 民族（字典 ethnicity） */
+  ethnicity?: string;
+  /** 婚姻状况（字典 marital_status） */
+  maritalStatus?: string;
+  /** 职业（字典 occupation） */
+  occupation?: string;
+  /** 工作单位 */
+  workUnit?: string;
+  /** 血型（字典 blood_type） */
+  bloodType?: string;
+  /** 联系人姓名 */
+  contactName?: string;
+  /** 联系人电话 */
+  contactPhone?: string;
+  /** 与患者关系 */
+  contactRelation?: string;
   status: EnableStatus;
   remark?: string;
   createTime?: string;

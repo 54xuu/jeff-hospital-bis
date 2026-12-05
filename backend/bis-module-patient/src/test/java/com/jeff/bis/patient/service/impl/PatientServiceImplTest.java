@@ -43,7 +43,7 @@ class PatientServiceImplTest {
     private static final Long HOSPITAL_B = 20L;
     private static final Long PATIENT_ID = 100L;
 
-    private static final String ID_NO = "110101199001011234";
+    private static final String ID_NO = "110101199001011237";
     private static final String PHONE = "13812345678";
     private static final String ADDRESS = "北京市海淀区中关村大街1号院3号楼502室";
 
@@ -82,7 +82,7 @@ class PatientServiceImplTest {
 
         PatientVO vo = result.getList().get(0);
         assertThat(result.getTotal()).isEqualTo(1);
-        assertThat(vo.idNo()).isEqualTo("1101**********1234").isNotEqualTo(ID_NO);
+        assertThat(vo.idNo()).isEqualTo("1101**********1237").isNotEqualTo(ID_NO);
         assertThat(vo.phone()).isEqualTo("138****5678").isNotEqualTo(PHONE);
         assertThat(vo.address()).isEqualTo("北京市海淀区******").isNotEqualTo(ADDRESS);
         assertThat(vo.name()).isEqualTo("张三");
@@ -177,7 +177,7 @@ class PatientServiceImplTest {
 
         PatientVO created = patientService.create(saveRequest(HOSPITAL_A));
 
-        assertThat(created.idNo()).isEqualTo("1101**********1234");
+        assertThat(created.idNo()).isEqualTo("1101**********1237");
         assertThat(created.phone()).isEqualTo("138****5678");
         assertThat(created.address()).isEqualTo("北京市海淀区******");
     }
@@ -253,6 +253,7 @@ class PatientServiceImplTest {
 
     private static PatientSaveRequest saveRequest(Long hospitalId) {
         return new PatientSaveRequest(hospitalId, "P001", "张三", "male", LocalDate.of(1990, 1, 1),
-                "id_card", ID_NO, PHONE, ADDRESS, "Y001", 1, null);
+                "id_card", ID_NO, PHONE, ADDRESS, "Y001", 1, null,
+                "han", "married", "staff", "测试单位", "A", "张三家属", PHONE, "配偶");
     }
 }

@@ -7,6 +7,8 @@ import BisDataTable, {
   type BisTableColumn
 } from "@/components/BisDataTable/index.vue";
 import BisFormDialog from "@/components/BisFormDialog/index.vue";
+import BisDictSelect from "@/components/BisDictSelect/index.vue";
+import BisDictTag from "@/components/BisDictTag/index.vue";
 import {
   createHospital,
   deleteHospital,
@@ -31,8 +33,8 @@ const canDelete = isSuperAdmin() && hasPerms("hospital:delete");
 const columns: Array<BisTableColumn> = [
   { prop: "code", label: "医院编码", width: 120 },
   { prop: "name", label: "医院名称", minWidth: 180, showOverflowTooltip: true },
-  { prop: "level", label: "等级", width: 100 },
-  { prop: "nature", label: "性质", width: 100 },
+  { prop: "level", label: "等级", width: 100, slot: "level" },
+  { prop: "nature", label: "性质", width: 100, slot: "nature" },
   {
     prop: "address",
     label: "地址",
@@ -309,14 +311,18 @@ onMounted(() => {
         />
       </el-form-item>
       <el-form-item label="等级" prop="level">
-        <el-input
+        <BisDictSelect
           v-model="form.level"
-          placeholder="如 三级甲等"
-          maxlength="32"
+          type-code="hospital_level"
+          placeholder="请选择医院等级"
         />
       </el-form-item>
       <el-form-item label="性质" prop="nature">
-        <el-input v-model="form.nature" placeholder="如 公立" maxlength="32" />
+        <BisDictSelect
+          v-model="form.nature"
+          type-code="hospital_nature"
+          placeholder="请选择医院性质"
+        />
       </el-form-item>
       <el-form-item label="地址" prop="address">
         <el-input

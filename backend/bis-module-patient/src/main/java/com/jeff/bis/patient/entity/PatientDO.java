@@ -28,6 +28,16 @@ public class PatientDO {
     private String insuranceNo;
     private Integer status;
     private String remark;
+    /** 姓名拼音码 */
+    private String pinyinCode;
+    private String ethnicity;
+    private String maritalStatus;
+    private String occupation;
+    private String workUnit;
+    private String bloodType;
+    private String contactName;
+    private String contactPhone;
+    private String contactRelation;
     @TableLogic
     private Integer deleted;
     private String createBy;
@@ -178,4 +188,77 @@ public class PatientDO {
     public void setUpdateTime(LocalDateTime updateTime) {
         this.updateTime = updateTime;
     }
+
+    public String getPinyinCode() {
+        return pinyinCode;
+    }
+
+    public void setPinyinCode(String pinyinCode) {
+        this.pinyinCode = pinyinCode;
+    }
+
+    public String getEthnicity() {
+        return ethnicity;
+    }
+
+    public void setEthnicity(String ethnicity) {
+        this.ethnicity = ethnicity;
+    }
+
+    public String getMaritalStatus() {
+        return maritalStatus;
+    }
+
+    public void setMaritalStatus(String maritalStatus) {
+        this.maritalStatus = maritalStatus;
+    }
+
+    public String getOccupation() {
+        return occupation;
+    }
+
+    public void setOccupation(String occupation) {
+        this.occupation = occupation;
+    }
+
+    public String getWorkUnit() {
+        return workUnit;
+    }
+
+    public void setWorkUnit(String workUnit) {
+        this.workUnit = workUnit;
+    }
+
+    public String getBloodType() {
+        return bloodType;
+    }
+
+    public void setBloodType(String bloodType) {
+        this.bloodType = bloodType;
+    }
+
+    public String getContactName() {
+        return contactName;
+    }
+
+    public void setContactName(String contactName) {
+        this.contactName = contactName;
+    }
+
+    public String getContactPhone() {
+        return contactPhone;
+    }
+
+    public void setContactPhone(String contactPhone) {
+        this.contactPhone = contactPhone;
+    }
+
+    public String getContactRelation() {
+        return contactRelation;
+    }
+
+    public void setContactRelation(String contactRelation) {
+        this.contactRelation = contactRelation;
+    }
+
 }

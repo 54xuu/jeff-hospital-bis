@@ -7,6 +7,8 @@ import BisDataTable, {
   type BisTableColumn
 } from "@/components/BisDataTable/index.vue";
 import BisFormDialog from "@/components/BisFormDialog/index.vue";
+import BisDictSelect from "@/components/BisDictSelect/index.vue";
+import BisDictTag from "@/components/BisDictTag/index.vue";
 import {
   createDept,
   deleteDept,
@@ -14,8 +16,7 @@ import {
   updateDept,
   updateDeptStatus,
   type DeptForm,
-  type DeptItem,
-  type DeptType
+  type DeptItem
 } from "@/api/modules/dept";
 import { getHospitalList, type HospitalItem } from "@/api/modules/hospital";
 import type { EnableStatus } from "@/api/http";
@@ -28,13 +29,6 @@ defineOptions({
 
 const canSave = hasPerms("dept:save");
 const canDelete = hasPerms("dept:delete");
-
-const typeOptions: Array<{ label: string; value: DeptType }> = [
-  { label: "临床", value: "clinical" },
-  { label: "医技", value: "medical" },
-  { label: "行政", value: "admin" },
-  { label: "其他", value: "other" }
-];
 
 const columns: Array<BisTableColumn> = [
   { prop: "name", label: "科室名称", minWidth: 180, showOverflowTooltip: true },
@@ -121,10 +115,6 @@ const deptNameMap = computed(() => {
 
 function errorText(error: unknown) {
   return (error as Error)?.message || "操作失败";
-}
-
-function typeLabel(type?: string) {
-  return typeOptions.find(item => item.value === type)?.label ?? "—";
 }
 
 function hospitalName(hospitalId?: string) {
@@ -335,7 +325,7 @@ onMounted(async () => {
           {{ hospitalName(row.hospitalId) }}
         </template>
         <template #type="{ row }">
-          {{ typeLabel(row.type) }}
+          <BisDictTag type-code="dept_type" :value="row.type" />
         </template>
         <template #parent="{ row }">
           {{ parentName(row.parentId) }}
@@ -410,14 +400,11 @@ onMounted(async () => {
         />
       </el-form-item>
       <el-form-item label="科室类型" prop="type">
-        <el-select v-model="form.type" placeholder="请选择科室类型" clearable>
-          <el-option
-            v-for="item in typeOptions"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
-          />
-        </el-select>
+        <BisDictSelect
+          v-model="form.type"
+          type-code="dept_type"
+          placeholder="请选择科室类型"
+        />
       </el-form-item>
       <el-form-item label="上级科室" prop="parentId">
         <el-tree-select
