@@ -32,6 +32,8 @@ public class SystemModuleConfig {
                 "SYS_USER_PASSWORD_HISTORY",
                 "SYS_DICT_TYPE",
                 "SYS_DICT_DATA",
+                "SYS_JOB",
+                "SYS_JOB_LOG",
                 "BIS_SCHEMA_VERSION");
     }
 }

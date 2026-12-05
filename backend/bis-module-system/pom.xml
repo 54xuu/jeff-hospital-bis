@@ -17,6 +17,12 @@
     <description>系统管理模块（认证 / 用户 / 角色 / 权限码 / 审计）。</description>
 
     <dependencies>
+        <!-- 审计日志导出 Excel -->
+        <dependency>
+            <groupId>cn.idev.excel</groupId>
+            <artifactId>fastexcel</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>com.jeff.bis</groupId>
             <artifactId>bis-framework</artifactId>

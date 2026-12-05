@@ -7,11 +7,27 @@ import BisDataTable, {
   type BisTableColumn
 } from "@/components/BisDataTable/index.vue";
 import { getAuditPage, type AuditLogItem } from "@/api/modules/system";
+import { auditExportUrl } from "@/api/modules/ops";
+import { hasPerms } from "@/utils/auth";
 import { message } from "@/utils/message";
 
 defineOptions({
   name: "SystemAudit"
 });
+
+const canExport = hasPerms("system:audit:export");
+
+/** 导出当前筛选条件下的审计日志（最多 1 万条） */
+function handleExport() {
+  const url = auditExportUrl({
+    keyword: query.keyword || undefined,
+    action: query.action || undefined,
+    result: query.result,
+    startTime: query.dateRange?.[0],
+    endTime: query.dateRange?.[1]
+  });
+  window.open(url, "_blank");
+}
 
 const columns: Array<BisTableColumn> = [
   { prop: "createTime", label: "发生时间", width: 170, slot: "createTime" },
@@ -137,6 +153,7 @@ onMounted(() => {
           clearable
           @change="handleSearch"
         />
+        <el-button v-if="canExport" @click="handleExport">导出 Excel</el-button>
       </BisToolbar>
 
       <BisDataTable

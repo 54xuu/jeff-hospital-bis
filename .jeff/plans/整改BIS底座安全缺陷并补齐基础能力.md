@@ -138,7 +138,7 @@
   - 验收：`./mvnw -q test` 与 `pnpm test:e2e` 通过；用户页选员工后显示名自动带出。
   - 提交：`feat: 员工管理模块`
   - 依赖：G12
-- [ ] G14 运维监控
+- [x] G14 运维监控
   - 开发：V13 新增 `SYS_JOB`、`SYS_JOB_LOG` 与 `BisJobHandler`，内置审计清理任务，用迁移账号连接执行；在线用户列表与强制下线；登录日志页；`ExcelExportUtil`（FastExcel，版本核实后锁进 BOM）与审计导出。
   - 验收：`./mvnw -q test` 通过；`.tmp/verify/g14-ops.sh` 断言强退后对方下次请求 401、导出文件可解析、立即执行任务产生日志。
   - 提交：`feat: 在线用户登录日志导出与定时任务`

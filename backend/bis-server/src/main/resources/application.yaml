@@ -102,6 +102,11 @@ bis:
       # 初始化管理员：仅首次启动且账号不存在时创建，仓库不提供任何默认口令
       username: ${BIS_ADMIN_USERNAME:}
       password: ${BIS_ADMIN_PASSWORD:}
+  job:
+    # 定时任务扫描间隔（毫秒）
+    scan-interval-ms: ${BIS_JOB_SCAN_INTERVAL_MS:30000}
+    # 审计日志保留天数（清理任务使用，最小 30 天）
+    audit-retain-days: ${BIS_JOB_AUDIT_RETAIN_DAYS:365}
   migration:
     # 受控迁移：独立数据源 + 独立迁移账号，与应用运行账号权限分离
     enabled: ${BIS_MIGRATION_ENABLED:true}
