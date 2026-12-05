@@ -101,6 +101,18 @@ cd .. && deploy/run-backend.sh
 
 `run-backend.sh` 只把 `deploy/.env` 中应用运行所需的变量导出给后端进程，SYSDBA 口令不会进入后端环境；详见 `deploy/README.md`。
 
+**jar 内置前端（推荐的最小部署方式）**：
+
+```bash
+cd web && pnpm build
+cd ../backend && ./mvnw -q -Pweb clean package   # dist 会打进 jar 的 BOOT-INF/classes/static
+cd .. && deploy/run-backend.sh                    # 浏览器直接访问 http://服务器:8080
+```
+
+内置前端时 `web/.env.production` 的 `VITE_PUBLIC_PATH` 必须是 `/`，与后端默认的 `server.servlet.context-path`（空）一致；
+若要部署在子路径（如 `/bis/`），`VITE_PUBLIC_PATH` 与 `server.servlet.context-path` 必须同时改成 `/bis/`，
+或继续用 Nginx 前置并自行配置转发。
+
 启动自检覆盖数据库连通、迁移状态与 Redis 连通（`memory` 模式不校验 Redis）。
 
 ### 4. 起前端（8848）

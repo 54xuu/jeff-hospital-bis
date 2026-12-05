@@ -77,6 +77,15 @@ bis:
       - /actuator/health
       - /api/system/auth/login
       - /api/system/auth/logout
+      # 前端静态资源（jar 内置时由后端直接提供；登录页与资源必须匿名可访问）
+      - /
+      - /index.html
+      - /favicon.ico
+      - /logo.svg
+      - /logo-white.svg
+      - /platform-config.json
+      - /assets/**
+      - /static/**
     login:
       # 登录失败锁定：连续失败达到次数即锁定，计数与锁定状态存 Redis（或内存模式下的进程内存）
       max-fail-attempts: ${BIS_LOGIN_MAX_FAIL_ATTEMPTS:5}

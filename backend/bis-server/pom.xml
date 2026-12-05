@@ -78,6 +78,36 @@
     </build>
 
     <profiles>
+        <!-- jar 内置前端：pnpm build 后执行 ./mvnw -Pweb clean package，dist 会打进 jar 的 static/ -->
+        <profile>
+            <id>web</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-resources-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>copy-web-dist</id>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>copy-resources</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>${project.basedir}/../../web/dist</directory>
+                                            <filtering>false</filtering>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <!-- 达梦集成测试：./mvnw -Pdm-it verify；需先执行 deploy/init-db.sh 的 test 参数并加载 deploy/.env。
              用 surefire 而不是 failsafe：本模块的类在 failsafe 的类加载器里不可见（实测），surefire 正常。 -->
         <profile>

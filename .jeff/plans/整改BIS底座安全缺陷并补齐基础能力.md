@@ -178,7 +178,7 @@
   - 验收：`JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./mvnw -q clean package` 成功且 JDK 17 启动后冒烟通过；Chromium 109 冒烟通过并留截图；构建产物中 `grep` 不到 `api.iconify` 等外链。
   - 提交：`fix: 明确最低浏览器版本并验证 JDK 17`
   - 依赖：G20
-- [ ] G22 jar 内置前端
+- [x] G22 jar 内置前端
   - 开发：`bis-server` 增 Maven profile `web`，打包时复制 `web/dist` 到 `static/`；Spring Security 放行静态资源；README 写明 `VITE_PUBLIC_PATH` 与 `server.servlet.context-path` 的对齐规则。
   - 验收：`E2E_BASE_URL=http://127.0.0.1:8080 pnpm test:e2e`（不启动 Vite）通过。
   - 提交：`feat: 后端 jar 内置前端静态资源`
