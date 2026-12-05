@@ -1,0 +1,52 @@
+# 网络版运行参数（达梦 + 服务器 + 浏览器多终端）。
+# 约定：每项都有上限并可用环境变量覆盖；本文件不写任何口令。
+# 上限说明：Web 线程 ≤ 200、连接池 ≤ 20、会话超时 ≤ 8h、缓存 TTL ≤ 1h，超出请先评估再改。
+server:
+  tomcat:
+    threads:
+      max: ${BIS_WEB_THREADS_MAX:200}
+      min-spare: ${BIS_WEB_THREADS_MIN:20}
+    max-connections: ${BIS_WEB_MAX_CONNECTIONS:8192}
+    accept-count: ${BIS_WEB_ACCEPT_COUNT:200}
+    connection-timeout: ${BIS_WEB_CONNECTION_TIMEOUT:20000}
+    keep-alive-timeout: ${BIS_WEB_KEEP_ALIVE_TIMEOUT:60000}
+  compression:
+    enabled: ${BIS_WEB_COMPRESSION_ENABLED:true}
+    mime-types: application/json,text/html,text/plain,text/css,application/javascript,image/svg+xml
+    min-response-size: 1024
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: ${BIS_DB_POOL_MAX:20}
+      minimum-idle: ${BIS_DB_POOL_MIN:5}
+      idle-timeout: ${BIS_DB_IDLE_TIMEOUT:600000}
+      max-lifetime: ${BIS_DB_MAX_LIFETIME:1800000}
+      keepalive-time: ${BIS_DB_KEEPALIVE_TIME:300000}
+      connection-timeout: ${BIS_DB_CONNECT_TIMEOUT:10000}
+      validation-timeout: ${BIS_DB_VALIDATION_TIMEOUT:3000}
+  data:
+    redis:
+      timeout: ${BIS_REDIS_TIMEOUT:3s}
+      connect-timeout: ${BIS_REDIS_CONNECT_TIMEOUT:3s}
+      lettuce:
+        pool:
+          max-active: ${BIS_REDIS_POOL_MAX_ACTIVE:16}
+          max-idle: ${BIS_REDIS_POOL_MAX_IDLE:8}
+          min-idle: ${BIS_REDIS_POOL_MIN_IDLE:2}
+          max-wait: ${BIS_REDIS_POOL_MAX_WAIT:3s}
+  session:
+    # 会话超时上限 8h；默认（非 indexed）仓库依赖 Redis TTL 清理过期会话，无需 cron 清理任务
+    timeout: ${BIS_SESSION_TIMEOUT:30m}
+    data:
+      redis:
+        flush-mode: on-save
+        save-mode: on-set-attribute
+  cache:
+    type: redis
+    redis:
+      # 缓存 TTL 上限 1h
+      time-to-live: ${BIS_CACHE_TTL:10m}
+      cache-null-values: false
+      use-key-prefix: true
+      key-prefix: "bis:cache:"

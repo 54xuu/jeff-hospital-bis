@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.jeff.bis</groupId>
+    <artifactId>bis-dependencies</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+
+    <name>bis-dependencies</name>
+    <description>BIS 第三方依赖版本锁定（BOM）。所有第三方版本只在这里声明，禁止 SNAPSHOT / RC / latest。</description>
+
+    <properties>
+        <!-- 全部为 Maven Central 上的稳定版，逐一锁定 -->
+        <spring-boot.version>4.1.3</spring-boot.version>
+        <spring-session.version>4.1.2</spring-session.version>
+        <mybatis-plus.version>3.5.18</mybatis-plus.version>
+        <dm-jdbc.version>8.1.3.140</dm-jdbc.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Boot 4.1.x：其 BOM 同时锁定 Spring Framework 7、Spring Security 7、Jackson 3、Tomcat 11、HikariCP、Lettuce 等 -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Spring Session（会话存 Redis），显式锁定 -->
+            <dependency>
+                <groupId>org.springframework.session</groupId>
+                <artifactId>spring-session-bom</artifactId>
+                <version>${spring-session.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- MyBatis-Plus（Spring Boot 4 专用 starter） -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-jsqlparser</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+
+            <!-- 达梦 DM8 JDBC 驱动（Java 8+ / JDK 17 目标） -->
+            <dependency>
+                <groupId>com.dameng</groupId>
+                <artifactId>DmJdbcDriver18</artifactId>
+                <version>${dm-jdbc.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>

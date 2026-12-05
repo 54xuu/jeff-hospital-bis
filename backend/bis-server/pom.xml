@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.jeff.bis</groupId>
+        <artifactId>bis</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>bis-server</artifactId>
+    <packaging>jar</packaging>
+
+    <name>bis-server</name>
+    <description>BIS 唯一启动入口：装配全部业务模块、迁移器与启动自检</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.jeff.bis</groupId>
+            <artifactId>bis-module-system</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.jeff.bis</groupId>
+            <artifactId>bis-module-hospital</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.jeff.bis</groupId>
+            <artifactId>bis-module-dept</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.jeff.bis</groupId>
+            <artifactId>bis-module-patient</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-cache</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,0 +1,96 @@
+# BIS 后端公共配置。
+# 敏感项一律使用 ${ENV_VAR} 占位且不提供默认值：缺失时启动失败并给出中文提示
+# （见 com.jeff.bis.server.startup.RequiredEnvironmentConfiguration）。
+server:
+  port: ${BIS_SERVER_PORT:8080}
+  servlet:
+    session:
+      timeout: ${BIS_SESSION_TIMEOUT:30m}
+      cookie:
+        name: BIS_SESSION
+        http-only: true
+        same-site: lax
+        path: /
+        secure: ${BIS_SESSION_COOKIE_SECURE:false}
+
+spring:
+  application:
+    name: bis-server
+  profiles:
+    active: ${BIS_PROFILES_ACTIVE:network}
+  autoconfigure:
+    exclude:
+      # 禁止 Spring Boot 生成默认内存用户（避免隐藏账号与随机口令）；用户体系由系统管理模块提供
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  datasource:
+    # 达梦 DM8；schema 指定业务模式（模式由迁移账号拥有，应用账号凭该参数解析非限定表名）
+    url: jdbc:dm://${BIS_DB_HOST:127.0.0.1}:${BIS_DB_PORT:5236}?schema=${BIS_DB_SCHEMA:BIS}
+    username: ${BIS_APP_USER:BIS_APP}
+    password: ${BIS_APP_PASSWORD:}
+    driver-class-name: dm.jdbc.driver.DmDriver
+    hikari:
+      pool-name: bis-app-pool
+  data:
+    redis:
+      host: ${BIS_REDIS_HOST:127.0.0.1}
+      port: ${BIS_REDIS_PORT:6379}
+      password: ${BIS_REDIS_PASSWORD:}
+      database: ${BIS_REDIS_DATABASE:0}
+  session:
+    # 会话存 Redis；Cookie 名与属性见 server.servlet.session.cookie
+    timeout: ${BIS_SESSION_TIMEOUT:30m}
+    data:
+      redis:
+        namespace: bis:session
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      # 雪花 ID 主键；逻辑删除字段 deleted（0 未删除 / 1 已删除）
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+bis:
+  security:
+    # 骨架默认只放行健康检查；登录、登出接口由系统管理模块加入 permit-paths
+    csrf-enabled: false
+    permit-paths:
+      - /api/health
+      - /api/health/**
+      - /actuator/health
+      - /actuator/health/**
+      - /api/system/auth/login
+      - /api/system/auth/logout
+    login:
+      # 登录失败锁定：连续失败达到次数即锁定，计数与锁定状态存 Redis
+      max-fail-attempts: ${BIS_LOGIN_MAX_FAIL_ATTEMPTS:5}
+      lock-minutes: ${BIS_LOGIN_LOCK_MINUTES:15}
+  system:
+    admin:
+      # 初始化管理员：仅首次启动且账号不存在时创建，仓库不提供任何默认口令
+      username: ${BIS_ADMIN_USERNAME:}
+      password: ${BIS_ADMIN_PASSWORD:}
+  migration:
+    # 受控迁移：独立数据源 + 独立迁移账号，与应用运行账号权限分离
+    enabled: ${BIS_MIGRATION_ENABLED:true}
+    url: jdbc:dm://${BIS_DB_HOST:127.0.0.1}:${BIS_DB_PORT:5236}?schema=${BIS_DB_SCHEMA:BIS}
+    username: ${BIS_MIG_USER:BIS_MIG}
+    password: ${BIS_MIG_PASSWORD:}
+    location: classpath*:db/migration/dm/V*__*.sql
+    # 迁移完成后把业务模式下表的 DML 权限授予应用运行账号
+    grant-to: ${BIS_APP_USER:BIS_APP}
+    fail-on-checksum-mismatch: ${BIS_MIGRATION_FAIL_ON_CHECKSUM_MISMATCH:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never

@@ -1,0 +1,506 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from "vue";
+import dayjs from "dayjs";
+import { ElMessageBox, type FormRules } from "element-plus";
+import BisPageHeader from "@/components/BisPageHeader/index.vue";
+import BisToolbar from "@/components/BisToolbar/index.vue";
+import BisDataTable, {
+  type BisTableColumn
+} from "@/components/BisDataTable/index.vue";
+import BisFormDialog from "@/components/BisFormDialog/index.vue";
+import {
+  createUser,
+  deleteUser,
+  getRoleList,
+  getUserPage,
+  resetUserPassword,
+  updateUser,
+  updateUserStatus,
+  type SystemRoleItem,
+  type SystemUserForm,
+  type SystemUserItem
+} from "@/api/modules/system";
+import { getHospitalList, type HospitalItem } from "@/api/modules/hospital";
+import type { EnableStatus } from "@/api/http";
+import { hasPerms } from "@/utils/auth";
+import { message } from "@/utils/message";
+
+defineOptions({
+  name: "SystemUser"
+});
+
+const canSave = hasPerms("system:user:save");
+const canDelete = hasPerms("system:user:delete");
+
+const columns: Array<BisTableColumn> = [
+  { prop: "username", label: "用户名", width: 130 },
+  { prop: "displayName", label: "显示名", width: 130 },
+  { prop: "phone", label: "联系电话", width: 130 },
+  { prop: "roleCodes", label: "角色", minWidth: 160, slot: "roles" },
+  { prop: "hospitalIds", label: "授权医院", minWidth: 180, slot: "hospitals" },
+  { prop: "status", label: "状态", width: 90, slot: "status" },
+  { prop: "remark", label: "备注", minWidth: 140, showOverflowTooltip: true },
+  { prop: "createTime", label: "创建时间", width: 170, slot: "createTime" },
+  { label: "操作", width: 260, slot: "actions", fixed: "right" }
+];
+
+const query = reactive<{
+  keyword: string;
+  status?: EnableStatus;
+  hospitalId?: string;
+}>({
+  keyword: "",
+  status: undefined,
+  hospitalId: undefined
+});
+const list = ref<Array<SystemUserItem>>([]);
+const loading = ref(false);
+const pageNo = ref(1);
+const pageSize = ref(10);
+const total = ref(0);
+const roleOptions = ref<Array<SystemRoleItem>>([]);
+const hospitalOptions = ref<Array<HospitalItem>>([]);
+
+const dialogVisible = ref(false);
+const dialogTitle = ref("");
+const saving = ref(false);
+const dialogRef = ref<InstanceType<typeof BisFormDialog>>();
+const form = reactive<SystemUserForm>({
+  username: "",
+  displayName: "",
+  phone: "",
+  password: "",
+  roleCodes: [],
+  hospitalIds: [],
+  status: 1,
+  remark: ""
+});
+
+const rules: FormRules = {
+  username: [
+    { required: true, message: "请输入用户名", trigger: "blur" },
+    {
+      pattern: /^[A-Za-z0-9_.-]{3,32}$/,
+      message: "用户名只能包含字母、数字、下划线、点与中划线，长度 3~32",
+      trigger: "blur"
+    }
+  ],
+  displayName: [{ required: true, message: "请输入显示名", trigger: "blur" }],
+  password: [
+    {
+      validator: (_rule, value, callback) => {
+        if (!form.id && !value) {
+          callback(new Error("新增用户必须设置口令"));
+          return;
+        }
+        if (value && value.length < 8) {
+          callback(new Error("口令长度不能少于 8 位"));
+          return;
+        }
+        callback();
+      },
+      trigger: "blur"
+    }
+  ]
+};
+
+const hospitalNameMap = computed(() => {
+  const map = new Map<string, string>();
+  hospitalOptions.value.forEach(item => map.set(item.id, item.name));
+  return map;
+});
+
+function errorText(error: unknown) {
+  return (error as Error)?.message || "操作失败";
+}
+
+function hospitalNames(ids?: Array<string>) {
+  if (!ids?.length) return "—";
+  return ids.map(id => hospitalNameMap.value.get(id) ?? id).join("、");
+}
+
+function formatTime(value?: string) {
+  return value ? dayjs(value).format("YYYY-MM-DD HH:mm:ss") : "—";
+}
+
+async function loadOptions() {
+  // 角色与医院下拉分别需要 `system:role:list` 与 `hospital:list`，无权限时不请求
+  if (hasPerms("system:role:list")) {
+    try {
+      roleOptions.value = await getRoleList();
+    } catch (error) {
+      message(errorText(error), { type: "error" });
+    }
+  }
+  if (hasPerms("hospital:list")) {
+    try {
+      hospitalOptions.value = await getHospitalList();
+    } catch (error) {
+      message(errorText(error), { type: "error" });
+    }
+  }
+}
+
+async function loadData() {
+  loading.value = true;
+  try {
+    const result = await getUserPage({
+      pageNo: pageNo.value,
+      pageSize: pageSize.value,
+      keyword: query.keyword.trim() || undefined,
+      status: query.status,
+      hospitalId: query.hospitalId
+    });
+    list.value = result.list ?? [];
+    total.value = result.total ?? 0;
+  } catch (error) {
+    message(errorText(error), { type: "error" });
+  } finally {
+    loading.value = false;
+  }
+}
+
+function handleSearch() {
+  pageNo.value = 1;
+  void loadData();
+}
+
+function handlePageNo(value: number) {
+  pageNo.value = value;
+}
+
+function handlePageSize(value: number) {
+  pageSize.value = value;
+  pageNo.value = 1;
+}
+
+function resetForm() {
+  form.id = undefined;
+  form.username = "";
+  form.displayName = "";
+  form.phone = "";
+  form.password = "";
+  form.roleCodes = [];
+  form.hospitalIds = [];
+  form.status = 1;
+  form.remark = "";
+}
+
+function handleCreate() {
+  resetForm();
+  dialogTitle.value = "新增用户";
+  dialogVisible.value = true;
+}
+
+function handleEdit(row: SystemUserItem) {
+  resetForm();
+  form.id = row.id;
+  form.username = row.username;
+  form.displayName = row.displayName;
+  form.phone = row.phone ?? "";
+  form.roleCodes = [...(row.roleCodes ?? [])];
+  form.hospitalIds = [...(row.hospitalIds ?? [])];
+  form.status = row.status;
+  form.remark = row.remark ?? "";
+  dialogTitle.value = "编辑用户";
+  dialogVisible.value = true;
+}
+
+async function handleSave() {
+  if (!(await dialogRef.value?.validate())) return;
+  saving.value = true;
+  try {
+    if (form.id) {
+      await updateUser(form.id, { ...form });
+      message("用户已更新", { type: "success" });
+    } else {
+      await createUser({ ...form });
+      message("用户已新增", { type: "success" });
+    }
+    dialogVisible.value = false;
+    await loadData();
+  } catch (error) {
+    message(errorText(error), { type: "error" });
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function handleToggleStatus(row: SystemUserItem) {
+  const next: EnableStatus = row.status === 1 ? 0 : 1;
+  try {
+    await updateUserStatus(row.id, next);
+    message(next === 1 ? "已启用" : "已停用", { type: "success" });
+    await loadData();
+  } catch (error) {
+    message(errorText(error), { type: "error" });
+  }
+}
+
+async function handleResetPassword(row: SystemUserItem) {
+  let value: string;
+  try {
+    const result = await ElMessageBox.prompt(
+      `为用户「${row.username}」设置新口令（不少于 8 位）`,
+      "重置口令",
+      {
+        inputType: "password",
+        confirmButtonText: "确认重置",
+        cancelButtonText: "取消",
+        inputValidator: (input: string) =>
+          input && input.length >= 8 ? true : "口令长度不能少于 8 位"
+      }
+    );
+    value = result.value;
+  } catch {
+    return;
+  }
+  try {
+    await resetUserPassword(row.id, value);
+    message("口令已重置", { type: "success" });
+  } catch (error) {
+    message(errorText(error), { type: "error" });
+  }
+}
+
+async function handleDelete(row: SystemUserItem) {
+  try {
+    await ElMessageBox.confirm(
+      `确认删除用户「${row.username}」？删除后不可恢复。`,
+      "删除确认",
+      {
+        type: "warning",
+        confirmButtonText: "确认删除",
+        cancelButtonText: "取消"
+      }
+    );
+  } catch {
+    return;
+  }
+  try {
+    await deleteUser(row.id);
+    message("用户已删除", { type: "success" });
+    await loadData();
+  } catch (error) {
+    message(errorText(error), { type: "error" });
+  }
+}
+
+onMounted(async () => {
+  await loadOptions();
+  await loadData();
+});
+</script>
+
+<template>
+  <div class="page">
+    <BisPageHeader
+      title="用户管理"
+      description="系统用户、角色与授权医院维护"
+    />
+    <el-card class="page-card">
+      <BisToolbar
+        :show-create="canSave"
+        @search="handleSearch"
+        @create="handleCreate"
+      >
+        <el-input
+          v-model="query.keyword"
+          placeholder="用户名 / 显示名"
+          clearable
+          @keyup.enter="handleSearch"
+        />
+        <el-select
+          v-model="query.hospitalId"
+          placeholder="授权医院"
+          clearable
+          @change="handleSearch"
+        >
+          <el-option
+            v-for="item in hospitalOptions"
+            :key="item.id"
+            :label="item.name"
+            :value="item.id"
+          />
+        </el-select>
+        <el-select
+          v-model="query.status"
+          placeholder="状态"
+          clearable
+          @change="handleSearch"
+        >
+          <el-option label="启用" :value="1" />
+          <el-option label="停用" :value="0" />
+        </el-select>
+      </BisToolbar>
+
+      <BisDataTable
+        :data="list"
+        :columns="columns"
+        :loading="loading"
+        :page-no="pageNo"
+        :page-size="pageSize"
+        :total="total"
+        @update:page-no="handlePageNo"
+        @update:page-size="handlePageSize"
+        @change="loadData"
+      >
+        <template #roles="{ row }">
+          <template v-if="row.roleCodes?.length">
+            <el-tag
+              v-for="code in row.roleCodes"
+              :key="code"
+              class="tag-gap"
+              size="small"
+            >
+              {{ code }}
+            </el-tag>
+          </template>
+          <span v-else>—</span>
+        </template>
+        <template #hospitals="{ row }">
+          {{ hospitalNames(row.hospitalIds) }}
+        </template>
+        <template #createTime="{ row }">
+          {{ formatTime(row.createTime) }}
+        </template>
+        <template #status="{ row }">
+          <el-tag :type="row.status === 1 ? 'success' : 'info'">
+            {{ row.status === 1 ? "启用" : "停用" }}
+          </el-tag>
+        </template>
+        <template #actions="{ row }">
+          <el-button
+            v-if="canSave"
+            link
+            type="primary"
+            @click="handleEdit(row as SystemUserItem)"
+          >
+            编辑
+          </el-button>
+          <el-button
+            v-if="canSave"
+            link
+            type="primary"
+            @click="handleToggleStatus(row as SystemUserItem)"
+          >
+            {{ row.status === 1 ? "停用" : "启用" }}
+          </el-button>
+          <el-button
+            v-if="canSave"
+            link
+            type="primary"
+            @click="handleResetPassword(row as SystemUserItem)"
+          >
+            重置口令
+          </el-button>
+          <el-button
+            v-if="canDelete"
+            link
+            type="danger"
+            @click="handleDelete(row as SystemUserItem)"
+          >
+            删除
+          </el-button>
+        </template>
+      </BisDataTable>
+    </el-card>
+
+    <BisFormDialog
+      ref="dialogRef"
+      v-model="dialogVisible"
+      :title="dialogTitle"
+      width="640px"
+      :model="form"
+      :rules="rules"
+      :loading="saving"
+      @confirm="handleSave"
+    >
+      <el-form-item label="用户名" prop="username">
+        <el-input
+          v-model="form.username"
+          placeholder="请输入用户名"
+          maxlength="32"
+        />
+      </el-form-item>
+      <el-form-item label="显示名" prop="displayName">
+        <el-input
+          v-model="form.displayName"
+          placeholder="请输入显示名"
+          maxlength="64"
+        />
+      </el-form-item>
+      <el-form-item label="口令" prop="password">
+        <el-input
+          v-model="form.password"
+          type="password"
+          show-password
+          :placeholder="form.id ? '留空则不修改口令' : '不少于 8 位'"
+          maxlength="64"
+        />
+      </el-form-item>
+      <el-form-item label="联系电话" prop="phone">
+        <el-input
+          v-model="form.phone"
+          placeholder="请输入联系电话"
+          maxlength="32"
+        />
+      </el-form-item>
+      <el-form-item label="角色" prop="roleCodes">
+        <el-select
+          v-model="form.roleCodes"
+          multiple
+          collapse-tags
+          collapse-tags-tooltip
+          placeholder="请选择角色"
+          style="width: 100%"
+        >
+          <el-option
+            v-for="item in roleOptions"
+            :key="item.id"
+            :label="`${item.name}（${item.code}）`"
+            :value="item.code"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="授权医院" prop="hospitalIds">
+        <el-select
+          v-model="form.hospitalIds"
+          multiple
+          collapse-tags
+          collapse-tags-tooltip
+          placeholder="请选择授权医院"
+          style="width: 100%"
+        >
+          <el-option
+            v-for="item in hospitalOptions"
+            :key="item.id"
+            :label="item.name"
+            :value="item.id"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="状态" prop="status">
+        <el-radio-group v-model="form.status">
+          <el-radio :value="1">启用</el-radio>
+          <el-radio :value="0">停用</el-radio>
+        </el-radio-group>
+      </el-form-item>
+      <el-form-item label="备注" prop="remark">
+        <el-input
+          v-model="form.remark"
+          type="textarea"
+          :rows="2"
+          maxlength="255"
+          show-word-limit
+        />
+      </el-form-item>
+    </BisFormDialog>
+  </div>
+</template>
+
+<style lang="scss" scoped>
+.tag-gap {
+  margin-right: 4px;
+}
+</style>

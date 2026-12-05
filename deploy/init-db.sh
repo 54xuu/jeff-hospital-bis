@@ -1,0 +1,282 @@
+#!/usr/bin/env bash
+#
+# BIS 达梦库账号初始化（幂等）
+#
+# 用 SYSDBA 建业务模式与两个业务账号：
+#   - 迁移账号（默认 BIS_MIG）：可 DDL，并作为业务模式的属主
+#   - 应用运行账号（默认 BIS_APP）：仅 DML
+#
+# 特性：
+#   - 口令全部来自环境变量 / deploy/.env，不写入 SQL 文件，不打印到日志
+#   - 幂等：对象已存在则跳过并给出中文提示；不 DROP、不 TRUNCATE、不清空任何数据
+#   - 绝不删除或重建容器，绝不删除已有数据
+#
+# 用法：
+#   cd deploy && cp .env.example .env && 填好口令
+#   ./init-db.sh                 # 初始化 + 验证
+#   ./init-db.sh --no-verify     # 只初始化
+#
+# 可选环境变量：
+#   BIS_ENV_FILE        指定 env 文件路径（默认 ./ .env）
+#   BIS_DM_CONTAINER    指定达梦容器名（默认自动探测 bis-dm8 → jeff-bis-dm8）
+#
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_FILE="${BIS_ENV_FILE:-$SCRIPT_DIR/.env}"
+SQL_FILE="$SCRIPT_DIR/sql/00_init_schema.sql"
+DISQL_PATH="/opt/dmdbms/bin/disql"
+INNER_PORT=5236
+
+info() { printf '提示：%s\n' "$*"; }
+warn() { printf '警告：%s\n' "$*" >&2; }
+die() { printf '错误：%s\n' "$*" >&2; exit 1; }
+
+# ---------------------------------------------------------------------------
+# 读取 env 文件（只解析 KEY=VALUE，不执行任意代码）
+# ---------------------------------------------------------------------------
+load_env_file() {
+  [[ -f "$ENV_FILE" ]] || return 0
+  local line key value
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ -z "${line//[[:space:]]/}" ]] && continue
+    [[ "$line" =~ ^[[:space:]]*# ]] && continue
+    [[ "$line" != *=* ]] && continue
+    key="${line%%=*}"
+    value="${line#*=}"
+    key="${key//[[:space:]]/}"
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+    # 去掉成对引号
+    if [[ "$value" == \"*\" && ${#value} -ge 2 ]]; then value="${value:1:${#value}-2}"; fi
+    if [[ "$value" == \'*\' && ${#value} -ge 2 ]]; then value="${value:1:${#value}-2}"; fi
+    # 环境变量已显式设置时不覆盖
+    if [[ -z "${!key:-}" ]]; then
+      printf -v "$key" '%s' "$value"
+    fi
+  done < "$ENV_FILE"
+}
+
+require_var() {
+  local name="$1" value="${2:-}"
+  [[ -n "$value" ]] || die "缺少必需变量 $name，请在 $ENV_FILE 或环境中设置"
+  case "$value" in
+    CHANGE_ME*) die "变量 $name 仍是占位值，请改成真实口令" ;;
+  esac
+  # disql / compose 变量替换对下列字符敏感，提前拦截
+  if [[ "$value" == *[\&\$\'\"\`\\]* || "$value" == *" "* ]]; then
+    die "变量 $name 含有 & \$ ' \" \` \\ 或空格，请更换口令"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# 探测达梦容器
+# ---------------------------------------------------------------------------
+detect_container() {
+  if [[ -n "${BIS_DM_CONTAINER:-}" ]]; then
+    printf '%s' "$BIS_DM_CONTAINER"
+    return
+  fi
+  local name
+  for name in bis-dm8 jeff-bis-dm8; do
+    if docker inspect "$name" >/dev/null 2>&1; then
+      printf '%s' "$name"
+      return
+    fi
+  done
+  die "找不到达梦容器（尝试过 bis-dm8、jeff-bis-dm8）。请先启动 deploy/docker-compose.yml，或用 BIS_DM_CONTAINER 指定容器名"
+}
+
+# ---------------------------------------------------------------------------
+# 生成注入 disql 的 DEFINE 前导（口令只在管道中流转，不落盘）
+# ---------------------------------------------------------------------------
+build_preamble() {
+  printf '%s\n' \
+    'SET LINESHOW OFF;' \
+    'SET FEEDBACK OFF;' \
+    'SET ECHO OFF;' \
+    'SET VERIFY OFF;' \
+    "DEFINE BIS_DB_SCHEMA=\"$BIS_DB_SCHEMA\"" \
+    "DEFINE BIS_APP_USER=\"$BIS_APP_USER\"" \
+    "DEFINE BIS_APP_PASSWORD=\"$BIS_APP_PASSWORD\"" \
+    "DEFINE BIS_MIG_USER=\"$BIS_MIG_USER\"" \
+    "DEFINE BIS_MIG_PASSWORD=\"$BIS_MIG_PASSWORD\""
+}
+
+run_disql_as_sysdba() {
+  docker exec -i \
+    -e DM_SYSDBA_PWD="$BIS_DB_SYSDBA_PASSWORD" \
+    "$CONTAINER" \
+    bash -lc "PW=\"\$DM_SYSDBA_PWD\"; $DISQL_PATH SYSDBA/\"\$PW\"@localhost:$INNER_PORT"
+}
+
+run_disql_as_user() {
+  local user="$1" pwd="$2"
+  docker exec -i \
+    -e DM_USER="$user" \
+    -e DM_PWD="$pwd" \
+    "$CONTAINER" \
+    bash -lc "U=\"\$DM_USER\"; P=\"\$DM_PWD\"; $DISQL_PATH \"\$U\"/\"\$P\"@localhost:$INNER_PORT"
+}
+
+# ---------------------------------------------------------------------------
+# 把 ACTION= 输出翻译成中文提示
+# ---------------------------------------------------------------------------
+report_actions() {
+  local out="$1" token action object count
+  local saw_schema_exists=0
+  # disql 从 stdin 读取时，DBMS_OUTPUT 可能与行号回显混在同一行，
+  # 因此用 grep -o 提取 ACTION 片段，而不是要求整行以 ACTION= 开头
+  while IFS= read -r token; do
+    [[ -n "$token" ]] || continue
+    action="${token#ACTION=}"
+    action="${action%% *}"
+    object=""
+    count=""
+    if [[ "$token" == *" OBJECT="* ]]; then
+      object="${token#* OBJECT=}"
+      object="${object%% *}"
+    fi
+    if [[ "$token" == *" COUNT="* ]]; then
+      count="${token##* COUNT=}"
+    fi
+
+    case "$action" in
+      CREATED)
+        case "$object" in
+          SCHEMA:*) info "已创建业务模式 ${object#SCHEMA:}" ;;
+          USER:*)   info "已创建账号 ${object#USER:}" ;;
+          *)        info "已创建 $object" ;;
+        esac
+        ;;
+      EXISTS)
+        case "$object" in
+          SCHEMA:*)
+            saw_schema_exists=1
+            info "业务模式 ${object#SCHEMA:} 已存在，已跳过创建（未改动任何已有对象与数据）"
+            ;;
+          USER:*)
+            info "账号 ${object#USER:} 已存在，已跳过创建（未修改其口令）"
+            ;;
+          *) info "$object 已存在，已跳过" ;;
+        esac
+        ;;
+      GRANTED)
+        info "已同步授权：业务模式 ${object#SCHEMA:} 下 $count 个对象的权限已授予应用账号"
+        ;;
+    esac
+  done < <(grep -oE 'ACTION=[A-Z]+( OBJECT=[A-Z]+:[^[:space:]]+)?( COUNT=[0-9]+)?' "$out" || true)
+
+  if [[ "$saw_schema_exists" -eq 1 ]]; then
+    warn "业务模式在本次运行前已存在，脚本不会变更其属主。"
+    warn "达梦实例 GRANT_SCHEMA=0 时，非属主账号无法在其他模式内建对象。"
+    warn "若迁移账号不是该模式的属主，迁移脚本将无法在其中建表；"
+    warn "此时请改用全新实例（由本脚本创建模式并把属主设为迁移账号），或在确认后由 DBA 手工处理。"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# 校验 disql 输出
+# ---------------------------------------------------------------------------
+check_output() {
+  local out="$1" what="$2"
+  if grep -q 'Invalid username or password' "$out"; then
+    die "$what 失败：SYSDBA 口令不正确"
+  fi
+  # 达梦错误号形如 [-2007]:Syntax error 或 [-2201]:Invalid database object，
+  # 可能出现在行中（如 "nearby [FUNCTION] has error[-2007]:Syntax error."），因此不锚定行首
+  if grep -qE '\[-[0-9]+\]:' "$out" || grep -q 'Error in line' "$out" || grep -q 'has error' "$out"; then
+    printf '%s\n' "---- $what 原始输出 ----" >&2
+    cat "$out" >&2
+    die "$what 失败：达梦返回错误，详见上方输出"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# 主流程
+# ---------------------------------------------------------------------------
+VERIFY=1
+for arg in "$@"; do
+  case "$arg" in
+    --no-verify) VERIFY=0 ;;
+    -h|--help)
+      sed -n '2,30p' "$0"
+      exit 0
+      ;;
+    *) die "未知参数：$arg" ;;
+  esac
+done
+
+command -v docker >/dev/null 2>&1 || die "未找到 docker 命令"
+[[ -f "$SQL_FILE" ]] || die "找不到初始化 SQL：$SQL_FILE"
+
+load_env_file
+
+BIS_DB_SCHEMA="${BIS_DB_SCHEMA:-BIS}"
+BIS_APP_USER="${BIS_APP_USER:-BIS_APP}"
+BIS_MIG_USER="${BIS_MIG_USER:-BIS_MIG}"
+
+require_var BIS_DB_SCHEMA "$BIS_DB_SCHEMA"
+require_var BIS_APP_USER "$BIS_APP_USER"
+require_var BIS_APP_PASSWORD "${BIS_APP_PASSWORD:-}"
+require_var BIS_MIG_USER "$BIS_MIG_USER"
+require_var BIS_MIG_PASSWORD "${BIS_MIG_PASSWORD:-}"
+require_var BIS_DB_SYSDBA_PASSWORD "${BIS_DB_SYSDBA_PASSWORD:-}"
+
+CONTAINER="$(detect_container)"
+
+state="$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)"
+[[ "$state" == "true" ]] || die "容器 $CONTAINER 未在运行，请先启动"
+
+info "目标容器：$CONTAINER"
+info "业务模式：$BIS_DB_SCHEMA；迁移账号：$BIS_MIG_USER；应用账号：$BIS_APP_USER"
+
+OUT="$(mktemp)"
+trap 'rm -f "$OUT"' EXIT
+
+{ build_preamble; cat "$SQL_FILE"; } | run_disql_as_sysdba > "$OUT" 2>&1 || true
+check_output "$OUT" "初始化"
+report_actions "$OUT"
+
+if [[ "$VERIFY" -eq 1 ]]; then
+  info "开始验证账号与权限"
+
+  VOUT="$(mktemp)"
+  trap 'rm -f "$OUT" "$VOUT"' EXIT
+  {
+    printf '%s\n' \
+      'SET LINESHOW OFF;' \
+      'SET FEEDBACK OFF;' \
+      'SET ECHO OFF;' \
+      "SELECT USERNAME, ACCOUNT_STATUS FROM DBA_USERS WHERE USERNAME IN ('$BIS_APP_USER', '$BIS_MIG_USER') ORDER BY USERNAME;" \
+      "SELECT GRANTEE, COUNT(*) AS OBJ_PRIVS FROM DBA_TAB_PRIVS WHERE GRANTEE = '$BIS_APP_USER' GROUP BY GRANTEE;" \
+      "SELECT GRANTEE, PRIVILEGE FROM DBA_SYS_PRIVS WHERE GRANTEE IN ('$BIS_APP_USER', '$BIS_MIG_USER') ORDER BY GRANTEE, PRIVILEGE;"
+  } | run_disql_as_sysdba > "$VOUT" 2>&1 || true
+  check_output "$VOUT" "权限查询"
+  printf '%s\n' "---- 账号与权限 ----"
+  cat "$VOUT"
+
+  AOUT="$(mktemp)"
+  trap 'rm -f "$OUT" "$VOUT" "$AOUT"' EXIT
+  {
+    printf '%s\n' \
+      'SET LINESHOW OFF;' \
+      'SET FEEDBACK OFF;' \
+      'SET ECHO OFF;' \
+      'SELECT 1 AS APP_LOGIN_OK FROM DUAL;'
+  } | run_disql_as_user "$BIS_APP_USER" "$BIS_APP_PASSWORD" > "$AOUT" 2>&1 || true
+  if grep -q 'Invalid username or password' "$AOUT"; then
+    die "应用账号 $BIS_APP_USER 登录失败：口令不正确"
+  fi
+  check_output "$AOUT" "应用账号登录"
+  if grep -q 'APP_LOGIN_OK' "$AOUT"; then
+    info "应用账号 $BIS_APP_USER 可正常登录"
+  else
+    die "应用账号 $BIS_APP_USER 登录验证未通过"
+  fi
+
+  info "验证完成"
+fi
+
+info "初始化完成（幂等，可重复执行）"

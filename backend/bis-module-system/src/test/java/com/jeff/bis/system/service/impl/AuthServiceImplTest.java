@@ -1,0 +1,200 @@
+package com.jeff.bis.system.service.impl;
+
+import com.jeff.bis.framework.audit.AuditRecord;
+import com.jeff.bis.framework.common.BizException;
+import com.jeff.bis.framework.common.ErrorCode;
+import com.jeff.bis.system.entity.SysUserDO;
+import com.jeff.bis.system.mapper.SysUserMapper;
+import com.jeff.bis.system.security.CurrentUserService;
+import com.jeff.bis.system.security.LoginUser;
+import com.jeff.bis.system.security.SecuritySnapshotService;
+import com.jeff.bis.system.service.AuditLogService;
+import com.jeff.bis.system.service.HospitalInfoProvider;
+import com.jeff.bis.system.service.LoginLockService;
+import com.jeff.bis.system.vo.LoginRequest;
+import com.jeff.bis.system.vo.UserSnapshotVO;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.context.SecurityContextRepository;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * 认证服务单元测试：成功登录、口令错误、账号停用、锁定与登出。
+ */
+@ExtendWith(MockitoExtension.class)
+class AuthServiceImplTest {
+
+    private static final String USERNAME = "tester";
+    private static final String RAW_PASSWORD = "Passw0rd!123";
+    private static final String WRONG_PASSWORD = "WrongPassw0rd!";
+    private static final Long USER_ID = 1001L;
+    private static final int STATUS_ENABLED = 1;
+    private static final int STATUS_DISABLED = 0;
+
+    private static final PasswordEncoder PASSWORD_ENCODER = new BCryptPasswordEncoder();
+    private static final String PASSWORD_HASH = PASSWORD_ENCODER.encode(RAW_PASSWORD);
+
+    @Mock
+    private SysUserMapper userMapper;
+    @Mock
+    private LoginLockService loginLockService;
+    @Mock
+    private SecuritySnapshotService securitySnapshotService;
+    @Mock
+    private CurrentUserService currentUserService;
+    @Mock
+    private AuditLogService auditLogService;
+    @Mock
+    private SecurityContextRepository securityContextRepository;
+    @Mock
+    private ObjectProvider<HospitalInfoProvider> hospitalInfoProvider;
+
+    private AuthServiceImpl authService;
+    private SysUserDO user;
+
+    @BeforeEach
+    void setUp() {
+        authService = new AuthServiceImpl(userMapper, PASSWORD_ENCODER, loginLockService, securitySnapshotService,
+                currentUserService, auditLogService, securityContextRepository, hospitalInfoProvider);
+        user = new SysUserDO();
+        user.setId(USER_ID);
+        user.setUsername(USERNAME);
+        user.setPasswordHash(PASSWORD_HASH);
+        user.setDisplayName("测试员");
+        user.setStatus(STATUS_ENABLED);
+    }
+
+    @Test
+    void loginSuccessEstablishesSessionAndReturnsSnapshot() {
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+        when(securitySnapshotService.loadLoginUser(USER_ID)).thenReturn(loginUser());
+        when(hospitalInfoProvider.getIfAvailable()).thenReturn(null);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        UserSnapshotVO snapshot = authService.login(new LoginRequest(USERNAME, RAW_PASSWORD), request, response);
+
+        assertThat(snapshot.userId()).isEqualTo(USER_ID);
+        assertThat(snapshot.username()).isEqualTo(USERNAME);
+        assertThat(snapshot.roleCodes()).containsExactly("nurse");
+        assertThat(snapshot.permissions()).containsExactly("system:user:list");
+        assertThat(snapshot.hospitals()).extracting("id").containsExactly(10L, 20L);
+        assertThat(snapshot.defaultHospitalId()).isEqualTo(10L);
+        assertThat(request.getSession(false)).isNotNull();
+        verify(securityContextRepository).saveContext(any(), eq(request), eq(response));
+        verify(loginLockService).clear(USERNAME);
+        verify(auditLogService).record(USERNAME, "auth:login", "user", String.valueOf(USER_ID),
+                AuditRecord.AuditResult.SUCCESS, null);
+    }
+
+    @Test
+    void superAdminSnapshotOnlyReturnsAllPermissionCode() {
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+        when(securitySnapshotService.loadLoginUser(USER_ID)).thenReturn(new LoginUser(USER_ID, USERNAME, "测试员",
+                List.of("super_admin"), List.of("*:*:*", "system:user:list"),
+                List.of("*:*:*", "system:user:list"), List.of(), null));
+
+        UserSnapshotVO snapshot = authService.login(new LoginRequest(USERNAME, RAW_PASSWORD),
+                new MockHttpServletRequest(), new MockHttpServletResponse());
+
+        assertThat(snapshot.permissions()).containsExactly("*:*:*");
+        assertThat(snapshot.hospitals()).isEmpty();
+        assertThat(snapshot.defaultHospitalId()).isNull();
+    }
+
+    @Test
+    void wrongPasswordReturnsSpecificReasonWithoutHttp401() {
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest(USERNAME, WRONG_PASSWORD),
+                new MockHttpServletRequest(), new MockHttpServletResponse()))
+                .isInstanceOf(BizException.class)
+                .satisfies(ex -> {
+                    BizException bizException = (BizException) ex;
+                    assertThat(bizException.getMessage()).isEqualTo("用户名或密码错误");
+                    assertThat(bizException.getCode()).isEqualTo(ErrorCode.BIZ_ERROR.getCode());
+                    assertThat(bizException.getHttpStatus()).isEqualTo(200);
+                });
+        verify(loginLockService).recordFailure(USERNAME);
+        verify(auditLogService).record(USERNAME, "auth:login", "user", String.valueOf(USER_ID),
+                AuditRecord.AuditResult.FAILURE, "用户名或密码错误");
+        verify(securityContextRepository, never()).saveContext(any(), any(), any());
+    }
+
+    @Test
+    void disabledAccountReturnsSpecificReason() {
+        user.setStatus(STATUS_DISABLED);
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest(USERNAME, RAW_PASSWORD),
+                new MockHttpServletRequest(), new MockHttpServletResponse()))
+                .isInstanceOf(BizException.class)
+                .hasMessage("账号已停用");
+        verify(loginLockService, never()).recordFailure(anyString());
+        verify(auditLogService).record(USERNAME, "auth:login", "user", String.valueOf(USER_ID),
+                AuditRecord.AuditResult.FAILURE, "账号已停用");
+    }
+
+    @Test
+    void lockedAccountRejectsEvenWithCorrectPassword() {
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(900L);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest(USERNAME, RAW_PASSWORD),
+                new MockHttpServletRequest(), new MockHttpServletResponse()))
+                .isInstanceOf(BizException.class)
+                .hasMessage("账号锁定 15 分钟");
+        verify(userMapper, never()).selectOne(any());
+        verify(auditLogService).record(USERNAME, "auth:login", "user", null,
+                AuditRecord.AuditResult.FAILURE, "账号锁定 15 分钟");
+    }
+
+    @Test
+    void reachingFailureThresholdReportsLock() {
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L, 600L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest(USERNAME, WRONG_PASSWORD),
+                new MockHttpServletRequest(), new MockHttpServletResponse()))
+                .isInstanceOf(BizException.class)
+                .hasMessage("账号锁定 10 分钟");
+        verify(loginLockService).recordFailure(USERNAME);
+    }
+
+    @Test
+    void logoutInvalidatesServerSession() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpSession session = (MockHttpSession) request.getSession(true);
+
+        authService.logout(request);
+
+        assertThat(session.isInvalid()).isTrue();
+    }
+
+    private static LoginUser loginUser() {
+        return new LoginUser(USER_ID, USERNAME, "测试员", List.of("nurse"), List.of("system:user:list"),
+                List.of("ROLE_nurse", "system:user:list"), List.of(10L, 20L), 10L);
+    }
+}

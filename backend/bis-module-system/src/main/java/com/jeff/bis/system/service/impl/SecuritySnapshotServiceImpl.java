@@ -1,0 +1,99 @@
+package com.jeff.bis.system.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.jeff.bis.framework.common.BizException;
+import com.jeff.bis.framework.common.ErrorCode;
+import com.jeff.bis.system.constant.SystemPermissions;
+import com.jeff.bis.system.entity.SysPermissionDO;
+import com.jeff.bis.system.entity.SysRoleDO;
+import com.jeff.bis.system.entity.SysRolePermissionDO;
+import com.jeff.bis.system.entity.SysUserDO;
+import com.jeff.bis.system.entity.SysUserHospitalDO;
+import com.jeff.bis.system.entity.SysUserRoleDO;
+import com.jeff.bis.system.mapper.SysPermissionMapper;
+import com.jeff.bis.system.mapper.SysRoleMapper;
+import com.jeff.bis.system.mapper.SysRolePermissionMapper;
+import com.jeff.bis.system.mapper.SysUserHospitalMapper;
+import com.jeff.bis.system.mapper.SysUserMapper;
+import com.jeff.bis.system.mapper.SysUserRoleMapper;
+import com.jeff.bis.system.security.LoginUser;
+import com.jeff.bis.system.security.SecuritySnapshotService;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 登录用户授权快照加载实现。
+ */
+@Service
+public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
+
+    private static final int STATUS_ENABLED = 1;
+
+    private final SysUserMapper userMapper;
+    private final SysUserRoleMapper userRoleMapper;
+    private final SysRoleMapper roleMapper;
+    private final SysRolePermissionMapper rolePermissionMapper;
+    private final SysUserHospitalMapper userHospitalMapper;
+    private final SysPermissionMapper permissionMapper;
+
+    public SecuritySnapshotServiceImpl(SysUserMapper userMapper,
+                                       SysUserRoleMapper userRoleMapper,
+                                       SysRoleMapper roleMapper,
+                                       SysRolePermissionMapper rolePermissionMapper,
+                                       SysUserHospitalMapper userHospitalMapper,
+                                       SysPermissionMapper permissionMapper) {
+        this.userMapper = userMapper;
+        this.userRoleMapper = userRoleMapper;
+        this.roleMapper = roleMapper;
+        this.rolePermissionMapper = rolePermissionMapper;
+        this.userHospitalMapper = userHospitalMapper;
+        this.permissionMapper = permissionMapper;
+    }
+
+    @Override
+    public LoginUser loadLoginUser(Long userId) {
+        SysUserDO user = userMapper.selectById(userId);
+        if (user == null || !Integer.valueOf(STATUS_ENABLED).equals(user.getStatus())) {
+            throw new BizException(ErrorCode.UNAUTHORIZED, "账号不存在或已停用");
+        }
+        List<Long> roleIds = userRoleMapper.selectList(new LambdaQueryWrapper<SysUserRoleDO>()
+                        .eq(SysUserRoleDO::getUserId, userId))
+                .stream().map(SysUserRoleDO::getRoleId).distinct().toList();
+        List<SysRoleDO> roles = roleIds.isEmpty() ? List.of() : roleMapper.selectList(new LambdaQueryWrapper<SysRoleDO>()
+                .in(SysRoleDO::getId, roleIds)
+                .eq(SysRoleDO::getStatus, STATUS_ENABLED));
+        List<String> roleCodes = roles.stream().map(SysRoleDO::getCode).sorted().toList();
+        List<Long> enabledRoleIds = roles.stream().map(SysRoleDO::getId).toList();
+        List<String> permissions = enabledRoleIds.isEmpty() ? List.of()
+                : rolePermissionMapper.selectList(new LambdaQueryWrapper<SysRolePermissionDO>()
+                        .in(SysRolePermissionDO::getRoleId, enabledRoleIds))
+                .stream().map(SysRolePermissionDO::getPermissionCode).distinct().sorted().toList();
+        List<Long> hospitalIds = userHospitalMapper.selectList(new LambdaQueryWrapper<SysUserHospitalDO>()
+                        .eq(SysUserHospitalDO::getUserId, userId)
+                        .orderByAsc(SysUserHospitalDO::getHospitalId))
+                .stream().map(SysUserHospitalDO::getHospitalId).toList();
+        Long defaultHospitalId = hospitalIds.isEmpty() ? null : hospitalIds.get(0);
+        return new LoginUser(userId, user.getUsername(), user.getDisplayName(), roleCodes, permissions,
+                buildAuthorityCodes(roleCodes, permissions), hospitalIds, defaultHospitalId);
+    }
+
+    /**
+     * 服务端校验用权限集合：权限码 + {@code ROLE_角色编码}。
+     *
+     * <p>持有全权限码时额外展开权限码目录，使 {@code hasAuthority('模块:资源:动作')} 对目录内全部权限码生效；
+     * 因此新增权限码必须同步写入 {@code SYS_PERMISSION} 目录。
+     */
+    private List<String> buildAuthorityCodes(List<String> roleCodes, List<String> permissions) {
+        List<String> codes = new ArrayList<>();
+        roleCodes.forEach(roleCode -> codes.add(SystemPermissions.ROLE_PREFIX + roleCode));
+        codes.addAll(permissions);
+        if (permissions.contains(SystemPermissions.ALL)) {
+            permissionMapper.selectList(new LambdaQueryWrapper<SysPermissionDO>()
+                            .orderByAsc(SysPermissionDO::getSortOrder))
+                    .stream().map(SysPermissionDO::getCode).forEach(codes::add);
+        }
+        return codes.stream().distinct().toList();
+    }
+}

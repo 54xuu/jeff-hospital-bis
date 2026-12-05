@@ -1,0 +1,11 @@
+/* BIS 页面语义类：页面骨架与共享组件的公共样式 */
+
+/* 每个页面根节点使用 class="page"，间距只由页面容器负责 */
+.page {
+  padding: 20px;
+}
+
+/* 列表页：页头 + el-card（工具栏 + 表格 + 分页） */
+.page-card {
+  margin-top: 16px;
+}

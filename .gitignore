@@ -1,0 +1,54 @@
+# 依赖与构建产物
+node_modules/
+target/
+dist/
+dist-ssr/
+build/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# 临时文件与一次性脚本
+.tmp/
+
+# 环境变量与口令（仓库只提交 .env.example）
+.env
+.env.*
+!.env.example
+
+# 本地覆盖配置
+*.local
+*.local.yaml
+*.local.yml
+
+# IDE 与编辑器
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+.factorypath
+
+# 日志与缓存
+*.log
+logs/
+.eslintcache
+.stylelintcache
+.pnpm-store/
+.vite/
+.cache/
+coverage/
+*.tsbuildinfo
+.mvn/timing.properties
+
+# 测试与验收产物
+playwright-report/
+test-results/
+/web/playwright/.cache/
+
+# 操作系统
+.DS_Store
+Thumbs.db

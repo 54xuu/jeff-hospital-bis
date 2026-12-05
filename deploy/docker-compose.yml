@@ -1,0 +1,63 @@
+name: jeff-hospital-bis
+
+# 本地部署：达梦 DM8 + Redis。
+# 口令全部来自 deploy/.env（仓库只提交 .env.example），不写死在 compose 文件里。
+# 本机无 docker compose 插件，使用独立命令：/home/xujian/bin/docker-compose
+
+services:
+  dameng:
+    image: xuxuclassmate/dameng:20251203
+    container_name: bis-dm8
+    # 达梦镜像需要 privileged 才能正常初始化与运行（hub 页面示例同样使用 --privileged）
+    privileged: true
+    restart: unless-stopped
+    environment:
+      LD_LIBRARY_PATH: /opt/dmdbms/bin
+      INSTANCE_NAME: bisdb
+      PAGE_SIZE: "16"
+      CASE_SENSITIVE: "1"
+      CHARSET: "1"
+      # 必须显式覆盖镜像内置默认口令，未提供则直接报错，不允许落到默认值
+      SYSDBA_PWD: ${BIS_DB_SYSDBA_PASSWORD:?必须设置 BIS_DB_SYSDBA_PASSWORD}
+      SYSAUDITOR_PWD: ${BIS_DB_SYSAUDITOR_PASSWORD:?必须设置 BIS_DB_SYSAUDITOR_PASSWORD}
+    ports:
+      # 只绑定本机回环地址，不对局域网暴露
+      - "127.0.0.1:${BIS_DB_PORT:-5236}:5236"
+    volumes:
+      # 数据卷持久化：镜像启动脚本在 /opt/dmdbms/data/DAMENG 不存在时才执行 dminit，
+      # 因此挂载卷后首次启动初始化一次，后续重启保留数据
+      - bis_dm_data:/opt/dmdbms/data
+      - bis_dm_log:/opt/dmdbms/log
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/5236' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: bis-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --requirepass
+      - ${BIS_REDIS_PASSWORD:?必须设置 BIS_REDIS_PASSWORD}
+    environment:
+      # 供健康检查使用
+      REDIS_PASSWORD: ${BIS_REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:${BIS_REDIS_PORT:-6379}:6379"
+    volumes:
+      - bis_redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  bis_dm_data:
+  bis_dm_log:
+  bis_redis_data:
