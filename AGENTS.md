@@ -63,9 +63,18 @@
 - 业务代码不出现数据库类型判断；达梦差异集中在 Mapper、分页方言与迁移脚本。
 - 医院数据隔离：带 `HOSPITAL_ID` 的新表必须在所属模块的 `HospitalScopeContributor` 里登记为隔离表，与医院无关的新表登记为全局表；未登记的表执行 SQL 时直接报错。显式校验（`assertHospitalAccess` / `requireActiveHospital`）保留作兜底与友好报错。
 - 集成测试：`deploy/init-db.sh --test` 清空并重建测试模式 `BIS_IT`，`./mvnw -Pdm-it verify` 在该模式上跑 `*IT`；不得把测试模式指向业务模式 `BIS`。
+- 授权快照本地缓存 60 秒：改变用户角色/医院绑定、角色权限/启停的写操作必须调 `AuthorizationSnapshotCache.evictUser/evictRole`。
+- 密码一律走 `PasswordManager`（策略 + 历史）；审计 `detail` 不写敏感信息；需要 DDL 或删除历史数据的运维动作走 `MigrationJdbc`（迁移账号）。
+- 新增业务模块照 `bis-module-staff` 与 `docs/notes/业务模块开发指南.md`；接入审核照 `bis-module-lab-sample` 与 `docs/notes/工作流接入指南.md`。
 - 数据库变更走受控迁移：`db/migration/dm/V<版本>__<描述>.sql` + 迁移器（`bis_schema_version` 表、按序执行、已执行版本幂等、失败即停并保留现场与错误日志）。禁止用 ORM 运行时自动建表 / 改表代替迁移。
 - DDL 使用达梦原生语法，表与字段注释用 `COMMENT ON`；不使用数据库专有函数。
 - 账号分离：应用运行账号只做 DML，迁移账号可 DDL；不以 SYSDBA 运行业务。
+
+### 交付与验证
+
+- 交付构建：`cd web && pnpm build` → `cd backend && JAVA_HOME=<jdk17> ./mvnw -q -Pweb clean package`（jar 内置前端）。
+- 离线安装包：`deploy/packaging/build-package.sh`；安装与运维见 `deploy/packaging/linux/README.md`。
+- 浏览器最低版本 Chromium 109（已实测）；麒麟/UOS、ARM64、国产 JDK、国产浏览器未实测，见 `docs/notes/信创验证清单.md`。
 
 ### 前端
 
@@ -74,6 +83,8 @@
 - 颜色只用 Element Plus 设计令牌与 Tailwind 语义类；页面与组件不得写死十六进制色值，画布类图表色集中到单一配置文件。
 - 菜单静态定义在 `src/router/modules/*.ts`，带 `meta: { title, permission }`；菜单图标在 `src/components/ReIcon/src/offlineIcon.ts` 注册。
 - 默认 hash 路由；会话使用 Cookie，本地只存用户快照（`username` / `displayName` / `roleCodes` / `permissions`），不把 token 写入 localStorage。
+- 列表用 `usePagedList`、医院下拉用 `useHospitalOptions`、字典用 `BisDictSelect` / `BisDictTag`；弹窗内控件宽度由全局样式统一，页面不要覆盖。
+- 图标只用离线图标（`~icons/...` 或 `offlineIcon.ts`），不得引入在线图标/iconfont；只提供中文，不再加语言包。
 - 交付离线可用：不使用 CDN、外链字体、远程图片与远程脚本；不使用模板 mock 服务与演示数据。
 
 ### 通用

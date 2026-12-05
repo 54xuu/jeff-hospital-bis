@@ -193,7 +193,7 @@
   - 验收：外部依赖：脚本与说明产物路径 `/home/xujian/cdbox/jeff-hospital-bis/deploy/packaging/windows/` 交用户在 Windows Server 实测确认，确认前保持未完成。
   - 提交：`feat: Windows 离线安装升级工具链`
   - 依赖：G23
-- [ ] G25 文档与总结
+- [x] G25 文档与总结
   - 开发：README 重写，末尾致谢 ruoyi-vue-pro 与 vue-pure-admin，覆盖功能范围、部署、信创已验证与未验证范围、复制指南；`docs/notes/` 新增业务模块指南、工作流接入指南、信创验证清单；更新项目 `AGENTS.md`；补全 `docs/summary/20261205/BIS底座技术审查与整改.md`，含 Mermaid 图。
   - 验收：README 含两个开源项目地址；`grep -c "ruoyi-vue-pro\|vue-pure-admin" README.md` 大于 0。
   - 提交：`docs: 更新 README 与交付文档`
