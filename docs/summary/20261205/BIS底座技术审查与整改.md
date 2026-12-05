@@ -2,7 +2,7 @@
 
 - 日期：2026-12-05
 - 关联提交或计划：`.jeff/plans/整改BIS底座安全缺陷并补齐基础能力.md`（26 个目标，逐个提交，提交尾注带计划路径）
-- 状态：进行中（已完成 G1～G3；其余目标按依赖顺序推进，进度以计划文件的勾选框为准）
+- 状态：进行中（已完成 G1～G4；其余目标按依赖顺序推进，进度以计划文件的勾选框为准）
 - 未决事项：
   - G24 Windows 交付工具链需用户在 Windows Server 上实测确认，确认前保持未完成
   - G26 Logo 定稿与界面截图需用户确认，确认前保持未完成
@@ -199,3 +199,81 @@ flowchart LR
 
 - 新增「只追加」或「只读」表时，同时修改 `DatabaseMigrator.TABLE_PRIVILEGES` 与 `00_init_schema.sql` 的授权同步块；
 - 审计清理等需要修改或删除受限表的操作，必须使用迁移账号的独立连接，不能走应用数据源（G14 的审计清理任务按此实现）。
+
+## G4 工程整理
+
+### 发现
+
+一批影响「复制成新系统」的工程问题：
+
+- 迁移脚本全部堆在 `bis-server`，业务模块删了脚本还在，新系统会带着用不到的表结构；
+- 表前缀混用：底座表是 `SYS_`，三张业务表是 `BIS_`，其余底座表 `BIS_SCHEMA_VERSION` 也带 `BIS_`。`BIS_` 前缀只覆盖三张表，项目复制改名后失去意义；
+- 用户与角色接口各有一对重复端点（ID 由请求体或查询参数传入），前端从未调用，只增加攻击面；
+- `.env.example` 的 `BIS_REDIS_DB` 与后端读取的 `BIS_REDIS_DATABASE` 不一致，配置了不生效；
+- 没有启动脚本，手工 `source deploy/.env` 会把 SYSDBA 口令一并带进后端进程环境；
+- `/api/health` 匿名暴露数据库、Redis 状态与迁移版本；
+- 迁移脚本校验和不一致时默认只告警，被误改的已执行脚本不会被发现。
+
+### 修复
+
+- 迁移脚本归位：`V2`～`V5` 用 `git mv` 移到各模块的 `src/main/resources/db/migration/dm/`，内容与校验和不变；跨模块的 `V1`、`V6`、`V7` 留在 `bis-server`。迁移器按 `classpath*:` 汇总全部模块的脚本。
+- 新增 `V7` 把 `BIS_HOSPITAL`、`BIS_DEPT`、`BIS_PATIENT` 改名为 `HOSPITAL`、`DEPT`、`PATIENT`，主键约束与 12 个索引同步改名；三个 `@TableName` 同步更新。脚本可重入：每一步先按当前模式查旧名是否存在，任一步失败后重启即可从断点继续；不写死模式名。
+- 删除 4 个重复端点；入参记录里的 `id` 字段保留（前端表单整体提交），注明以路径参数为准。
+- `.env.example` 与文档改为 `BIS_REDIS_DATABASE`，本机 `.env` 同步改名。
+- 新增 `deploy/lib/env.sh`（公共的环境变量解析）与 `deploy/run-backend.sh`（只导出应用所需变量后启动），`init-db.sh` 改用公共函数。
+- 健康检查：匿名 `GET /api/health` 只返回 `status`；新增需登录的 `GET /api/health/details` 返回依赖状态与最新迁移版本。
+- 迁移脚本校验和不一致时默认中止启动。
+
+```mermaid
+flowchart LR
+  subgraph modules[各业务模块 jar]
+    S["bis-module-system<br/>V2__system.sql"]
+    H["bis-module-hospital<br/>V3__hospital.sql"]
+    D["bis-module-dept<br/>V4__dept.sql"]
+    P["bis-module-patient<br/>V5__patient.sql"]
+  end
+  subgraph server[bis-server]
+    V1[V1__baseline.sql]
+    V6[V6__fix_unique_delete.sql]
+    V7[V7__rename_business_tables.sql]
+  end
+  S --> L["MigrationScriptLoader<br/>classpath*:db/migration/dm/V*__*.sql"]
+  H --> L
+  D --> L
+  P --> L
+  V1 --> L
+  V6 --> L
+  V7 --> L
+  L --> M["按版本号升序执行<br/>SHA-256 校验和不一致即中止启动"]
+```
+
+### 顺带修复的真实缺陷
+
+迁移脚本切分器 `SqlScriptSplitter` 在 PL/SQL 块用 `END;` 结束后，没有丢弃紧跟的 `/`，而是把它拼到了下一条语句的开头。`V1`～`V6` 都是普通语句所以从未暴露，`V7` 是第一个带 PL/SQL 块的脚本，照原样上线会直接迁移失败。新写的切分器单元测试在动数据库之前拦下了它，已修复并补了 6 条用例（除号不受影响）。
+
+### 验证
+
+- 单元测试：`./mvnw -q test` 通过，全量 128 条（本目标新增 11 条：切分器 6、`V7` 脚本结构 2、健康检查 3）。
+- 表改名（本机库实测）：
+  - `BIS_SCHEMA_VERSION` 已登记 `V7__rename_business_tables.sql`；
+  - 三张表行数改名前后一致（医院 17、科室 6、患者 6）；
+  - 旧表、旧索引残留 0 个；新索引 12 个、新主键 3 个；表注释 3 条、字段注释 49 条完好；应用账号在三张表上的授权完整。
+- 接口回归：G1、G2、G3 的验收脚本在新表名下复跑全部通过；`.tmp/verify/g4-refactor.sh`（临时脚本，不入库）15 项断言通过：匿名健康检查只含 `status`、`details` 匿名 401、登录后可见 `schemaVersion=7`、4 个重复端点已不再被处理、改名后的医院 / 科室 / 患者接口读写正常。
+- 部署脚本：`init-db.sh` 重构后复跑通过；用桩 `java` 确认 `run-backend.sh` 只导出应用变量，SYSDBA 与 SYSAUDITOR 口令没有进入进程环境。
+- 前端：`pnpm lint`、`pnpm typecheck` 0 error，`pnpm test:e2e` 2 条冒烟用例通过。
+
+### 遗留到后续目标
+
+- 已删除的端点被请求时目前返回 500「系统内部错误」而不是 405：全局异常处理缺少「方法不支持」的映射，由 G9 补齐并把 `g4-refactor.sh` 的断言收紧为 405。
+
+### 达梦实测约束（踩坑记录）
+
+- `ALL_COL_COMMENTS.OWNER` 记的是用户名（`BIS_MIG`）而不是模式名（`BIS`），按模式名查会得到空结果；
+- 表改名用 `ALTER TABLE ... RENAME TO`，索引用 `ALTER INDEX ... RENAME TO`，约束用 `ALTER TABLE ... RENAME CONSTRAINT ... TO ...`，三者均可用；改名后表注释、字段注释与对象授权都随表保留；
+- 建议先在临时探测表上验证 DDL 语法再写迁移脚本：本次用一张自建的探测表验证了全部改名语法，探测表已删除。
+
+### 给后续任务的注意事项
+
+- 新增迁移脚本放在模块自己的 `db/migration/dm/`，跨模块的放 `bis-server`；已执行的脚本不得修改。
+- 带条件的 DDL 用 PL/SQL 匿名块（`DECLARE ... BEGIN ... END;` 后单独一行 `/`），块内注释只用 ASCII；用 `SYS_CONTEXT('USERENV','CURRENT_SCHEMA')` 取当前模式，以便 G8 的测试模式重放。
+- 后端新增环境变量时，同步 `deploy/run-backend.sh` 的 `APP_VARS` 列表。

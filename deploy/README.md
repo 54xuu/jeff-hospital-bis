@@ -141,7 +141,7 @@ cp .env.example .env
 | `BIS_DB_SYSAUDITOR_PASSWORD` | 达梦 SYSAUDITOR 口令（compose 强制要求） |
 | `BIS_APP_USER` / `BIS_APP_PASSWORD` | 应用运行账号，固定 `BIS_APP`，仅 DML |
 | `BIS_MIG_USER` / `BIS_MIG_PASSWORD` | 迁移账号，固定 `BIS_MIG`，可 DDL |
-| `BIS_REDIS_HOST` / `BIS_REDIS_PORT` / `BIS_REDIS_PASSWORD` / `BIS_REDIS_DB` | Redis 连接与库号 |
+| `BIS_REDIS_HOST` / `BIS_REDIS_PORT` / `BIS_REDIS_PASSWORD` / `BIS_REDIS_DATABASE` | Redis 连接与库号 |
 | `BIS_ADMIN_USERNAME` / `BIS_ADMIN_PASSWORD` | 后端首次启动初始化管理员用 |
 
 口令请只用大小写字母、数字与 `_`；**不要**使用 `&`、`$`、`'`、`"`、`` ` ``、`\` 与空格（compose 与 disql 的变量替换会受影响，`init-db.sh` 会直接报错拦截）。`.env` 已被 `.gitignore` 忽略，不要提交。
@@ -229,6 +229,27 @@ EOF
 - `BIS_APP` 只有 `CREATE SESSION` 系统权限，对象权限符合最小权限矩阵（审计表 `SELECT` / `INSERT`，版本记录表仅 `SELECT`，其余表完整 DML）；
 - `BIS_APP` 对审计表的 `UPDATE`（`-5503`）、`DELETE`（`-5502`）与对版本记录表的 `INSERT` / `UPDATE` / `DELETE` 均被拒绝；对普通表能 `SELECT` / `INSERT` / `UPDATE` / `DELETE`，但 `CREATE TABLE`（`-5515`）、`DROP TABLE`（`-5535`）、`ALTER TABLE`（`-5550`）、`TRUNCATE`（`-5564`）均被拒绝；
 - `BIS_MIG` 可在模式 `BIS` 内建表、建索引、建序列、`COMMENT ON`、`ALTER TABLE`。
+
+### 启动后端与健康检查
+
+```bash
+cd backend && ./mvnw -q clean package     # 产出 bis-server/target/bis-server-1.0.0.jar
+deploy/run-backend.sh                     # 加载 deploy/.env 中应用所需的变量并启动
+deploy/run-backend.sh --server.port=8090  # 追加的参数原样传给 jar
+```
+
+`run-backend.sh` 只导出应用运行需要的变量；`BIS_DB_SYSDBA_PASSWORD`、`BIS_DB_SYSAUDITOR_PASSWORD`（仅 docker compose 需要）不会进入后端进程环境。可用 `BIS_ENV_FILE` 指定 env 文件、`BIS_JAR` 指定 jar 路径、`JAVA_HOME` 指定 JDK。部署脚本的公共函数在 `deploy/lib/env.sh`。
+
+健康检查：
+
+| 端点 | 访问要求 | 返回 |
+| --- | --- | --- |
+| `GET /api/health` | 匿名 | 只有 `status`（`UP` / `DOWN`），任一依赖不可用返回 HTTP 503；供负载均衡与监控探活 |
+| `GET /api/health/details` | 需登录 | `database`、`redis`、`schemaVersion`（最新迁移版本）等，供运维排障 |
+
+迁移校验和：已执行脚本的校验和与当前脚本不一致时，后端**默认中止启动**（`BIS_MIGRATION_FAIL_ON_CHECKSUM_MISMATCH` 默认 `true`）。已执行的迁移脚本不得修改，只能新增版本；确认过差异后可临时设为 `false` 先启动再处理。
+
+表命名约定：底座表用 `SYS_` 前缀，流程表用 `WF_` 前缀，业务域表不加前缀（`HOSPITAL`、`DEPT`、`PATIENT`，V7 起由 `BIS_` 前缀改名）。迁移脚本放在各模块自己的 `src/main/resources/db/migration/dm/`，跨模块脚本放在 `bis-server`；后端启动时按 `classpath*:db/migration/dm/V*__*.sql` 汇总全部模块的脚本。PL/SQL 块以 `END;` 结束、其后单独一行写 `/`；脚本内不要写死模式名，用 `SYS_CONTEXT('USERENV','CURRENT_SCHEMA')` 取当前模式，以便在测试模式上重放。
 
 ## 7. 常见问题
 

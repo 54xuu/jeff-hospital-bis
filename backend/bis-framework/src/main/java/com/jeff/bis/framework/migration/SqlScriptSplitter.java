@@ -8,7 +8,9 @@ import java.util.List;
  * 并支持 PL/SQL 块（{@code DECLARE ... BEGIN ... END;}、
  * {@code CREATE [OR REPLACE] PROCEDURE|FUNCTION|TRIGGER|PACKAGE ... BEGIN ... END;}）。
  *
- * <p>切分结果不包含结尾分号；仅含注释的语句与单独一行的 {@code /} 会被丢弃。
+ * <p>切分结果不包含结尾分号；仅含注释的语句会被丢弃。PL/SQL 块以 {@code END;} 结束，
+ * 其后单独成行的 {@code /} 是块终结符，同样会被丢弃，不会拼到下一条语句的开头。
+ * 除号不受影响：只有语句还没有任何内容时出现的 {@code /} 才被当作终结符。
  */
 public final class SqlScriptSplitter {
 
@@ -88,6 +90,12 @@ public final class SqlScriptSplitter {
                         }
                     }
                 }
+            }
+
+            if (c == '/' && current.toString().isBlank()) {
+                // PL/SQL 块终结符：块已随 END; 输出，随后单独出现的 / 不属于下一条语句
+                index++;
+                continue;
             }
 
             if (c == ';') {

@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * 用户新增 / 编辑入参。
  *
- * @param id          编辑时的用户 ID（{@code PUT /api/system/user} 由请求体传入）
+ * @param id          兼容前端表单整体提交的 ID，服务端以路径参数为准，本字段不参与处理
  * @param username    用户名
  * @param displayName 显示名
  * @param phone       联系电话

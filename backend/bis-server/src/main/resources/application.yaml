@@ -57,13 +57,11 @@ mybatis-plus:
 
 bis:
   security:
-    # 骨架默认只放行健康检查；登录、登出接口由系统管理模块加入 permit-paths
+    # 骨架默认只放行健康检查（匿名只返回 status，不含依赖细节）；登录、登出接口由系统管理模块加入 permit-paths
     csrf-enabled: false
     permit-paths:
       - /api/health
-      - /api/health/**
       - /actuator/health
-      - /actuator/health/**
       - /api/system/auth/login
       - /api/system/auth/logout
     login:
@@ -82,9 +80,11 @@ bis:
     username: ${BIS_MIG_USER:BIS_MIG}
     password: ${BIS_MIG_PASSWORD:}
     location: classpath*:db/migration/dm/V*__*.sql
-    # 迁移完成后把业务模式下表的 DML 权限授予应用运行账号
+    # 迁移完成后按最小权限矩阵同步业务模式下表的 DML 权限（见 DatabaseMigrator.grantDml）
     grant-to: ${BIS_APP_USER:BIS_APP}
-    fail-on-checksum-mismatch: ${BIS_MIGRATION_FAIL_ON_CHECKSUM_MISMATCH:false}
+    # 已执行脚本的校验和与当前脚本不一致时默认中止启动：已执行的迁移脚本不得修改，只能新增版本。
+    # 确认过差异（例如脚本被误改但数据库结构正确）后，可临时设为 false 先启动再处理。
+    fail-on-checksum-mismatch: ${BIS_MIGRATION_FAIL_ON_CHECKSUM_MISMATCH:true}
 
 management:
   endpoints:

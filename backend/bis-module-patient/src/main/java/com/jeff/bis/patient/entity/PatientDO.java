@@ -9,9 +9,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 患者主数据（{@code BIS_PATIENT}）。
+ * 患者主数据（{@code PATIENT}）。
  */
-@TableName("BIS_PATIENT")
+@TableName("PATIENT")
 public class PatientDO {
 
     @TableId(type = IdType.ASSIGN_ID)

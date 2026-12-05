@@ -88,7 +88,7 @@
   - 验收：`.tmp/verify/g3-privilege.sh` 断言应用账号改删审计表被拒、插入成功；`cd deploy && ./init-db.sh` 重复执行通过。
   - 提交：`fix: 应用账号对审计表与版本表改为最小权限`
   - 依赖：G2
-- [ ] G4 工程整理
+- [x] G4 工程整理
   - 开发：V2～V5 移入各模块目录，V1 与跨模块的 V6 留在 `bis-server`；V7 把 `BIS_HOSPITAL/BIS_DEPT/BIS_PATIENT` 改名为 `HOSPITAL/DEPT/PATIENT`（含索引、约束、注释、`@TableName`）；删除 4 个重复端点；`.env.example` 的 `BIS_REDIS_DB` 改为 `BIS_REDIS_DATABASE`；新增 `deploy/run-backend.sh` 只导出应用所需变量；`/api/health` 匿名只返回 `status`；校验和不一致默认即停。
   - 验收：本地库 `BIS_SCHEMA_VERSION` 含 V7；`./mvnw -q test` 与 `pnpm test:e2e` 通过。
   - 提交：`refactor: 迁移脚本归位并统一表命名与接口`

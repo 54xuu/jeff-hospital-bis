@@ -34,41 +34,17 @@ warn() { printf '警告：%s\n' "$*" >&2; }
 die() { printf '错误：%s\n' "$*" >&2; exit 1; }
 
 # ---------------------------------------------------------------------------
-# 读取 env 文件（只解析 KEY=VALUE，不执行任意代码）
+# 读取 env 文件与变量校验：公共实现见 lib/env.sh
 # ---------------------------------------------------------------------------
+# shellcheck source=lib/env.sh
+source "$SCRIPT_DIR/lib/env.sh"
+
 load_env_file() {
-  [[ -f "$ENV_FILE" ]] || return 0
-  local line key value
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line%$'\r'}"
-    [[ -z "${line//[[:space:]]/}" ]] && continue
-    [[ "$line" =~ ^[[:space:]]*# ]] && continue
-    [[ "$line" != *=* ]] && continue
-    key="${line%%=*}"
-    value="${line#*=}"
-    key="${key//[[:space:]]/}"
-    value="${value#"${value%%[![:space:]]*}"}"
-    value="${value%"${value##*[![:space:]]}"}"
-    # 去掉成对引号
-    if [[ "$value" == \"*\" && ${#value} -ge 2 ]]; then value="${value:1:${#value}-2}"; fi
-    if [[ "$value" == \'*\' && ${#value} -ge 2 ]]; then value="${value:1:${#value}-2}"; fi
-    # 环境变量已显式设置时不覆盖
-    if [[ -z "${!key:-}" ]]; then
-      printf -v "$key" '%s' "$value"
-    fi
-  done < "$ENV_FILE"
+  bis_load_env_file "$ENV_FILE"
 }
 
 require_var() {
-  local name="$1" value="${2:-}"
-  [[ -n "$value" ]] || die "缺少必需变量 $name，请在 $ENV_FILE 或环境中设置"
-  case "$value" in
-    CHANGE_ME*) die "变量 $name 仍是占位值，请改成真实口令" ;;
-  esac
-  # disql / compose 变量替换对下列字符敏感，提前拦截
-  if [[ "$value" == *[\&\$\'\"\`\\]* || "$value" == *" "* ]]; then
-    die "变量 $name 含有 & \$ ' \" \` \\ 或空格，请更换口令"
-  fi
+  bis_require_var "$@"
 }
 
 # ---------------------------------------------------------------------------

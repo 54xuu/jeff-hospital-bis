@@ -42,9 +42,10 @@ public class BisMigrationProperties {
     private String grantTo;
 
     /**
-     * 已执行脚本的校验和与当前脚本不一致时是否中止启动。默认只告警并跳过。
+     * 已执行脚本的校验和与当前脚本不一致时是否中止启动。默认中止：已执行的迁移脚本不得修改，只能新增版本。
+     * 设为 {@code false} 时只告警并跳过该版本，仅用于确认过差异后的临时处置。
      */
-    private boolean failOnChecksumMismatch = false;
+    private boolean failOnChecksumMismatch = true;
 
     public boolean isEnabled() {
         return enabled;

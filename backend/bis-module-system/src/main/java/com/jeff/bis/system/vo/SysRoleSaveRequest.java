@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * 角色新增 / 编辑入参。
  *
- * @param id          编辑时的角色 ID（{@code PUT /api/system/role} 由请求体传入）
+ * @param id          兼容前端表单整体提交的 ID，服务端以路径参数为准，本字段不参与处理
  * @param code        角色编码（创建后不可修改）
  * @param name        角色名称
  * @param status      状态：1 启用 / 0 停用，缺省启用

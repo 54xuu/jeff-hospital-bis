@@ -9,9 +9,9 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.time.LocalDateTime;
 
 /**
- * 医院主数据（{@code BIS_HOSPITAL}）。
+ * 医院主数据（{@code HOSPITAL}）。
  */
-@TableName("BIS_HOSPITAL")
+@TableName("HOSPITAL")
 public class HospitalDO {
 
     @TableId(type = IdType.ASSIGN_ID)

@@ -9,9 +9,9 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.time.LocalDateTime;
 
 /**
- * 科室主数据（{@code BIS_DEPT}）。
+ * 科室主数据（{@code DEPT}）。
  */
-@TableName("BIS_DEPT")
+@TableName("DEPT")
 public class DeptDO {
 
     @TableId(type = IdType.ASSIGN_ID)
