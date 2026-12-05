@@ -158,16 +158,18 @@ pnpm dev
 
 **已验证**（本机实测）：
 
-- Ubuntu x86_64 + JDK 21 编译运行；
+- Ubuntu x86_64 + **JDK 17**（`/usr/lib/jvm/java-17-openjdk-amd64`，17.0.21.1）全量构建并通过登录冒烟；JDK 21 亦可编译运行；
 - 达梦 DM8 容器（`xuxuclassmate/dameng:20251203`，DM8 V8 8.1.2.128，`COMPATIBLE_MODE=0` 原生模式）连通、disql 可登录、账号与模式初始化脚本实测通过；
-- Redis 7.4 容器连通。
+- Redis 7.4 容器连通；`BIS_STORE_TYPE=memory` 不依赖 Redis 的内存模式实测通过；
+- **浏览器最低版本：Chromium 109**（Playwright 1.29 自带的 Chromium 109.0.5414.46 实测：生产构建下登录并逐个访问全部菜单路由，无控制台错误、无 5xx；截图见 `.tmp/legacy-browser/shots/`）。Chromium 109 对应 Chrome 109、Edge 109，覆盖 Win7 内核上限；
+- 构建产物无外链：`dist` 中检索 `api.iconify.design`、`iconify.design`、`fonts.googleapis`、`cdn.jsdelivr`、`unpkg.com`、`cdnjs` 均为 0 处。
 
 **未验证**（不得当作已支持）：
 
 - 麒麟等国产 Linux 发行版；
 - ARM64 架构；
-- 国产 JDK（仅在 JDK 21 上验证过编译运行）；
-- 国产浏览器。
+- 国产 JDK（已在 OpenJDK 17 上验证，国产 JDK 未实测）；
+- 国产浏览器（360、奇安信、UOS 浏览器等未实测；Chromium 109 内核的浏览器按此基线推断可用，但未实测）。
 
 > 说明：能够在 Linux 上运行**不等于**已取得信创认证，也不等于满足全部国产化要求。上述未验证项需要目标环境实测后才能声明支持。
 

@@ -41,9 +41,7 @@ export interface DictDataForm {
 
 /** 字典类型列表（需要 system:dict:list） */
 export const listDictTypes = (keyword?: string) =>
-  http.get<Array<DictTypeItem>>("/api/system/dict/type/list", {
-    params: { keyword }
-  });
+  http.get<Array<DictTypeItem>>("/api/system/dict/type/list", { keyword });
 
 export const createDictType = (data: DictTypeForm) =>
   http.post<DictTypeItem>("/api/system/dict/type", data);
@@ -56,15 +54,11 @@ export const deleteDictType = (id: string) =>
 
 /** 指定类型下的全部字典数据（管理页用，含停用） */
 export const listDictData = (typeCode: string) =>
-  http.get<Array<DictDataItem>>("/api/system/dict/data/list", {
-    params: { typeCode }
-  });
+  http.get<Array<DictDataItem>>("/api/system/dict/data/list", { typeCode });
 
 /** 业务下拉：指定类型下启用的字典数据（任何登录用户可用） */
 export const listDictItems = (typeCode: string) =>
-  http.get<Array<DictDataItem>>("/api/system/dict/items", {
-    params: { typeCode }
-  });
+  http.get<Array<DictDataItem>>("/api/system/dict/items", { typeCode });
 
 export const createDictData = (data: DictDataForm) =>
   http.post<DictDataItem>("/api/system/dict/data", data);

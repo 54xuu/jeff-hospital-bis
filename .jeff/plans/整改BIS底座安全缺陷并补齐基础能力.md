@@ -173,7 +173,7 @@
   - 验收：`pnpm test:e2e` 在 dev 与 preview 两种模式下均通过。
   - 提交：`test: 增加业务流程冒烟`
   - 依赖：G19
-- [ ] G21 兼容性验证
+- [x] G21 兼容性验证
   - 开发：JDK 17 全量构建并运行；在 `.tmp/legacy-browser/` 用 Playwright 1.29（Chromium 109）跑冒烟；不通过则用 PostCSS 降级 `color-mix()`、`oklch()` 并清理 Tailwind 默认调色板；浏览器支持清单写入 README。
   - 验收：`JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ./mvnw -q clean package` 成功且 JDK 17 启动后冒烟通过；Chromium 109 冒烟通过并留截图；构建产物中 `grep` 不到 `api.iconify` 等外链。
   - 提交：`fix: 明确最低浏览器版本并验证 JDK 17`
