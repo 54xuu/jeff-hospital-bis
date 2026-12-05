@@ -1,6 +1,8 @@
 package com.jeff.bis.system.service.impl;
 
 import com.jeff.bis.framework.common.BizException;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.jeff.bis.framework.common.ErrorCode;
 import com.jeff.bis.system.entity.SysPermissionDO;
 import com.jeff.bis.system.entity.SysRoleDO;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -60,15 +63,19 @@ class SysRoleServiceImplTest {
     private CurrentUserService currentUserService;
     @Mock
     private AuditLogService auditLogService;
+    @Mock
+    private AuthorizationSnapshotCache snapshotCache;
 
     private SysRoleServiceImpl service;
 
     @BeforeEach
     void setUp() {
+        // Lambda 更新条件需要实体表信息缓存，纯单元测试下手动初始化
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), SysRoleDO.class);
         GrantGuard grantGuard = new GrantGuard(roleMapper, rolePermissionMapper, userRoleMapper, null,
                 currentUserService);
         service = new SysRoleServiceImpl(roleMapper, rolePermissionMapper, userRoleMapper, permissionMapper,
-                currentUserService, auditLogService, grantGuard);
+                currentUserService, auditLogService, grantGuard, snapshotCache);
     }
 
     @Test
@@ -196,6 +203,33 @@ class SysRoleServiceImplTest {
         assertThat(service.create(request).permissions()).containsExactly("*:*:*");
         verify(roleMapper).insert(any(SysRoleDO.class));
         verify(rolePermissionMapper).insert(any(SysRolePermissionDO.class));
+    }
+
+    @Test
+    void updateEvictsAuthorizationSnapshotsOfUsersHoldingTheRole() {
+        when(currentUserService.isSuperAdmin()).thenReturn(true);
+        when(currentUserService.requireCurrentUser())
+                .thenReturn(loginUser(ADMIN_ID, "admin", List.of("*:*:*")));
+        when(roleMapper.selectById(ROLE_NURSE)).thenReturn(role(ROLE_NURSE, "nurse"));
+        when(permissionMapper.selectList(any()))
+                .thenReturn(List.of(catalog("patient:list", "患者查看", "patient")));
+        when(rolePermissionMapper.selectList(any())).thenReturn(List.of());
+
+        service.update(ROLE_NURSE, request(ROLE_NURSE, "nurse", List.of("patient:list")));
+
+        // 收回或授予权限后，持有该角色的用户下一个请求必须按新权限判断
+        verify(snapshotCache).evictRole(ROLE_NURSE);
+    }
+
+    @Test
+    void deleteEvictsAuthorizationSnapshotsOfUsersHoldingTheRole() {
+        when(currentUserService.isSuperAdmin()).thenReturn(true);
+        when(roleMapper.selectById(ROLE_NURSE)).thenReturn(role(ROLE_NURSE, "nurse"));
+        when(userRoleMapper.selectCount(any())).thenReturn(0L);
+
+        service.delete(ROLE_NURSE);
+
+        verify(snapshotCache).evictRole(ROLE_NURSE);
     }
 
     // ---------- 辅助方法 ----------

@@ -26,6 +26,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -52,12 +54,108 @@ class SecuritySnapshotServiceImplTest {
     @Mock
     private SysPermissionMapper permissionMapper;
 
+    private AuthorizationSnapshotCache snapshotCache;
+
     private SecuritySnapshotServiceImpl securitySnapshotService;
 
     @BeforeEach
     void setUp() {
+        snapshotCache = new AuthorizationSnapshotCache(userRoleMapper);
         securitySnapshotService = new SecuritySnapshotServiceImpl(userMapper, userRoleMapper, roleMapper,
-                rolePermissionMapper, userHospitalMapper, permissionMapper);
+                rolePermissionMapper, userHospitalMapper, permissionMapper, snapshotCache);
+    }
+
+    @Test
+    void authorizationIsLoadedOnceAcrossTwentyRequests() {
+        when(userMapper.selectById(USER_ID)).thenReturn(user(STATUS_ENABLED));
+        stubAuthorization("system:user:list");
+
+        for (int i = 0; i < 20; i++) {
+            LoginUser loginUser = securitySnapshotService.loadLoginUser(USER_ID);
+            assertThat(loginUser.getPermissions()).containsExactly("system:user:list");
+            assertThat(loginUser.getHospitalIds()).containsExactly(30L);
+        }
+
+        // 授权部分（角色、角色权限、医院绑定）20 个请求只加载 1 次
+        verify(userRoleMapper, times(1)).selectList(any());
+        verify(roleMapper, times(1)).selectList(any());
+        verify(rolePermissionMapper, times(1)).selectList(any());
+        verify(userHospitalMapper, times(1)).selectList(any());
+        // 用户行每个请求实时读取：停用与删除不依赖缓存失效
+        verify(userMapper, times(20)).selectById(USER_ID);
+    }
+
+    @Test
+    void disabledUserIsRejectedImmediatelyWhileAuthorizationIsCached() {
+        when(userMapper.selectById(USER_ID)).thenReturn(user(STATUS_ENABLED), user(STATUS_DISABLED));
+        stubAuthorization("system:user:list");
+        assertThat(securitySnapshotService.loadLoginUser(USER_ID).getPermissions()).hasSize(1);
+
+        // 没有任何失效调用：停用在下一个请求立即生效
+        assertThatThrownBy(() -> securitySnapshotService.loadLoginUser(USER_ID))
+                .isInstanceOf(BizException.class)
+                .satisfies(ex -> assertThat(((BizException) ex).getHttpStatus())
+                        .isEqualTo(ErrorCode.UNAUTHORIZED.getHttpStatus()));
+    }
+
+    @Test
+    void profileChangeTakesEffectWithoutEviction() {
+        SysUserDO renamed = user(STATUS_ENABLED);
+        renamed.setDisplayName("新名字");
+        when(userMapper.selectById(USER_ID)).thenReturn(user(STATUS_ENABLED), renamed);
+        stubAuthorization("system:user:list");
+
+        assertThat(securitySnapshotService.loadLoginUser(USER_ID).getDisplayName()).isEqualTo("测试员");
+        assertThat(securitySnapshotService.loadLoginUser(USER_ID).getDisplayName()).isEqualTo("新名字");
+        verify(roleMapper, times(1)).selectList(any());
+    }
+
+    @Test
+    void evictingUserReloadsAuthorizationOnNextRequest() {
+        when(userMapper.selectById(USER_ID)).thenReturn(user(STATUS_ENABLED));
+        stubAuthorization("system:user:list");
+        assertThat(securitySnapshotService.loadLoginUser(USER_ID).getPermissions())
+                .containsExactly("system:user:list");
+
+        // 权限被收回，并主动失效：下一个请求即生效
+        when(rolePermissionMapper.selectList(any())).thenReturn(List.of());
+        snapshotCache.evictUser(USER_ID);
+
+        LoginUser next = securitySnapshotService.loadLoginUser(USER_ID);
+        assertThat(next.getPermissions()).isEmpty();
+        assertThat(next.getAuthorityCodes()).containsExactly("ROLE_nurse");
+    }
+
+    @Test
+    void evictingRoleReloadsAuthorizationForUsersHoldingIt() {
+        when(userMapper.selectById(USER_ID)).thenReturn(user(STATUS_ENABLED));
+        stubAuthorization("system:user:list");
+        assertThat(securitySnapshotService.loadLoginUser(USER_ID).getRoleCodes()).containsExactly("nurse");
+
+        // 角色被停用：角色查询不再返回它
+        when(roleMapper.selectList(any())).thenReturn(List.of());
+        snapshotCache.evictRole(ROLE_ID);
+
+        LoginUser next = securitySnapshotService.loadLoginUser(USER_ID);
+        assertThat(next.getRoleCodes()).isEmpty();
+        assertThat(next.getPermissions()).isEmpty();
+    }
+
+    @Test
+    void superAdminCatalogExpansionIsCached() {
+        when(userMapper.selectById(USER_ID)).thenReturn(user(STATUS_ENABLED));
+        when(userRoleMapper.selectList(any())).thenReturn(List.of(userRole()));
+        when(roleMapper.selectList(any())).thenReturn(List.of(role("super_admin")));
+        when(rolePermissionMapper.selectList(any())).thenReturn(List.of(rolePermission("*:*:*")));
+        when(userHospitalMapper.selectList(any())).thenReturn(List.of());
+        when(permissionMapper.selectList(any())).thenReturn(List.of(permission("*:*:*"), permission("system:user:list")));
+
+        securitySnapshotService.loadLoginUser(USER_ID);
+        LoginUser second = securitySnapshotService.loadLoginUser(USER_ID);
+
+        assertThat(second.isSuperAdmin()).isTrue();
+        assertThat(second.getAuthorityCodes()).contains("system:user:list");
+        verify(permissionMapper, times(1)).selectList(any());
     }
 
     @Test
@@ -122,6 +220,16 @@ class SecuritySnapshotServiceImplTest {
         user.setDisplayName("测试员");
         user.setStatus(status);
         return user;
+    }
+
+    /**
+     * 角色与医院绑定的桩：非超级管理员路径不查询权限码目录。
+     */
+    private void stubAuthorization(String permissionCode) {
+        when(userRoleMapper.selectList(any())).thenReturn(List.of(userRole()));
+        when(roleMapper.selectList(any())).thenReturn(List.of(role("nurse")));
+        when(rolePermissionMapper.selectList(any())).thenReturn(List.of(rolePermission(permissionCode)));
+        when(userHospitalMapper.selectList(any())).thenReturn(List.of(userHospital(30L)));
     }
 
     private static SysUserRoleDO userRole() {

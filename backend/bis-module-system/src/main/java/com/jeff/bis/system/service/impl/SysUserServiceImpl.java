@@ -60,6 +60,7 @@ public class SysUserServiceImpl implements SysUserService {
     private final AuditLogService auditLogService;
     private final LoginLockService loginLockService;
     private final GrantGuard grantGuard;
+    private final AuthorizationSnapshotCache snapshotCache;
 
     public SysUserServiceImpl(SysUserMapper userMapper,
                               SysRoleMapper roleMapper,
@@ -70,7 +71,8 @@ public class SysUserServiceImpl implements SysUserService {
                               UserHospitalService userHospitalService,
                               AuditLogService auditLogService,
                               LoginLockService loginLockService,
-                              GrantGuard grantGuard) {
+                              GrantGuard grantGuard,
+                              AuthorizationSnapshotCache snapshotCache) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
@@ -81,6 +83,7 @@ public class SysUserServiceImpl implements SysUserService {
         this.auditLogService = auditLogService;
         this.loginLockService = loginLockService;
         this.grantGuard = grantGuard;
+        this.snapshotCache = snapshotCache;
     }
 
     @Override
@@ -187,6 +190,8 @@ public class SysUserServiceImpl implements SysUserService {
             auditLogService.record(currentUsername(), HOSPITAL_BIND_ACTION, "user", String.valueOf(id),
                     AuditRecord.AuditResult.SUCCESS, "授权医院=" + joinIds(hospitalIds));
         }
+        // 角色与授权医院都在这里变更：提交后失效该用户的授权快照，下一个请求即按新授权生效
+        snapshotCache.evictUser(id);
         return toVO(requireUser(id), roleCodes(roles), hospitalIds);
     }
 
@@ -202,6 +207,7 @@ public class SysUserServiceImpl implements SysUserService {
         userMapper.deleteById(id);
         userRoleMapper.delete(new LambdaQueryWrapper<SysUserRoleDO>().eq(SysUserRoleDO::getUserId, id));
         userHospitalMapper.delete(new LambdaQueryWrapper<SysUserHospitalDO>().eq(SysUserHospitalDO::getUserId, id));
+        snapshotCache.evictUser(id);
     }
 
     @Override
@@ -218,6 +224,8 @@ public class SysUserServiceImpl implements SysUserService {
                 .set(SysUserDO::getStatus, status)
                 .set(SysUserDO::getUpdateBy, currentUsername())
                 .set(SysUserDO::getUpdateTime, LocalDateTime.now()));
+        // 停用本身每个请求实时校验，这里失效是为了让被缓存的身份信息同步更新
+        snapshotCache.evictUser(id);
     }
 
     @Override

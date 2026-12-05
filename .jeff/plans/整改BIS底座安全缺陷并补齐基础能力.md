@@ -103,7 +103,7 @@
   - 验收：`BIS_STORE_TYPE=memory` 且不配 Redis 口令可启动并登录，`pnpm test:e2e` 通过；切回 redis 后回归通过。
   - 提交：`feat: Redis 改为可选并增加内存实现`
   - 依赖：G5
-- [ ] G7 授权快照缓存
+- [x] G7 授权快照缓存
   - 开发：`SecuritySnapshotServiceImpl` 加 Caffeine 本地缓存（60 秒）；用户、角色、权限、医院绑定变更时主动失效。
   - 验收：`./mvnw -q test` 通过，新增用例断言同一用户 20 次请求只加载 1 次、变更后下一次请求即生效。
   - 提交：`perf: 缓存登录用户授权快照`

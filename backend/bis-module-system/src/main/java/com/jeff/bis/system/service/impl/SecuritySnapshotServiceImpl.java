@@ -18,6 +18,7 @@ import com.jeff.bis.system.mapper.SysUserMapper;
 import com.jeff.bis.system.mapper.SysUserRoleMapper;
 import com.jeff.bis.system.security.LoginUser;
 import com.jeff.bis.system.security.SecuritySnapshotService;
+import com.jeff.bis.system.service.impl.AuthorizationSnapshotCache.Snapshot;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -25,6 +26,9 @@ import java.util.List;
 
 /**
  * 登录用户授权快照加载实现。
+ *
+ * <p>每个请求分两步：用户行实时读取（停用、删除、改名立即生效）；角色、权限码与授权医院走
+ * {@link AuthorizationSnapshotCache} 本地缓存，变更时由服务主动失效。单个请求的 SQL 由 6 条降到 1 条。
  */
 @Service
 public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
@@ -37,19 +41,22 @@ public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
     private final SysRolePermissionMapper rolePermissionMapper;
     private final SysUserHospitalMapper userHospitalMapper;
     private final SysPermissionMapper permissionMapper;
+    private final AuthorizationSnapshotCache snapshotCache;
 
     public SecuritySnapshotServiceImpl(SysUserMapper userMapper,
                                        SysUserRoleMapper userRoleMapper,
                                        SysRoleMapper roleMapper,
                                        SysRolePermissionMapper rolePermissionMapper,
                                        SysUserHospitalMapper userHospitalMapper,
-                                       SysPermissionMapper permissionMapper) {
+                                       SysPermissionMapper permissionMapper,
+                                       AuthorizationSnapshotCache snapshotCache) {
         this.userMapper = userMapper;
         this.userRoleMapper = userRoleMapper;
         this.roleMapper = roleMapper;
         this.rolePermissionMapper = rolePermissionMapper;
         this.userHospitalMapper = userHospitalMapper;
         this.permissionMapper = permissionMapper;
+        this.snapshotCache = snapshotCache;
     }
 
     @Override
@@ -58,6 +65,16 @@ public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
         if (user == null || !Integer.valueOf(STATUS_ENABLED).equals(user.getStatus())) {
             throw new BizException(ErrorCode.UNAUTHORIZED, "账号不存在或已停用");
         }
+        Snapshot snapshot = snapshotCache.get(userId, this::loadAuthorization);
+        return new LoginUser(userId, user.getUsername(), user.getDisplayName(), snapshot.roleCodes(),
+                snapshot.permissions(), snapshot.authorityCodes(), snapshot.hospitalIds(),
+                snapshot.defaultHospitalId());
+    }
+
+    /**
+     * 从数据库加载授权部分并展开超级管理员的权限码目录。
+     */
+    private Snapshot loadAuthorization(Long userId) {
         List<Long> roleIds = userRoleMapper.selectList(new LambdaQueryWrapper<SysUserRoleDO>()
                         .eq(SysUserRoleDO::getUserId, userId))
                 .stream().map(SysUserRoleDO::getRoleId).distinct().toList();
@@ -75,8 +92,8 @@ public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
                         .orderByAsc(SysUserHospitalDO::getHospitalId))
                 .stream().map(SysUserHospitalDO::getHospitalId).toList();
         Long defaultHospitalId = hospitalIds.isEmpty() ? null : hospitalIds.get(0);
-        return new LoginUser(userId, user.getUsername(), user.getDisplayName(), roleCodes, permissions,
-                buildAuthorityCodes(roleCodes, permissions), hospitalIds, defaultHospitalId);
+        return new Snapshot(roleCodes, permissions, buildAuthorityCodes(roleCodes, permissions), hospitalIds,
+                defaultHospitalId);
     }
 
     /**

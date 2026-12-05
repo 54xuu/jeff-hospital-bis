@@ -1,6 +1,8 @@
 package com.jeff.bis.system.service.impl;
 
 import com.jeff.bis.framework.common.BizException;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.jeff.bis.framework.common.ErrorCode;
 import com.jeff.bis.system.entity.SysRoleDO;
 import com.jeff.bis.system.entity.SysRolePermissionDO;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -33,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -77,16 +81,20 @@ class SysUserServiceImplTest {
     private AuditLogService auditLogService;
     @Mock
     private LoginLockService loginLockService;
+    @Mock
+    private AuthorizationSnapshotCache snapshotCache;
 
     private SysUserServiceImpl service;
 
     @BeforeEach
     void setUp() {
+        // Lambda 更新条件需要实体表信息缓存，纯单元测试下手动初始化
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), SysUserDO.class);
         GrantGuard grantGuard = new GrantGuard(roleMapper, rolePermissionMapper, userRoleMapper,
                 userHospitalMapper, currentUserService);
         service = new SysUserServiceImpl(userMapper, roleMapper, userRoleMapper, userHospitalMapper,
                 passwordEncoder, currentUserService, userHospitalService, auditLogService, loginLockService,
-                grantGuard);
+                grantGuard, snapshotCache);
     }
 
     @Test
@@ -231,7 +239,64 @@ class SysUserServiceImplTest {
         verify(userHospitalMapper).insert(any(SysUserHospitalDO.class));
     }
 
+    @Test
+    void updateEvictsAuthorizationSnapshotOfTheEditedUser() {
+        asSuperAdmin();
+        when(userMapper.selectById(STAFF_ID)).thenReturn(user(STAFF_ID, "staff"));
+        when(userMapper.selectCount(any())).thenReturn(0L);
+        when(roleMapper.selectList(any())).thenReturn(List.of(role(ROLE_NURSE, "nurse")));
+        when(userHospitalMapper.selectList(any())).thenReturn(List.of());
+
+        service.update(STAFF_ID, new SysUserSaveRequest(STAFF_ID, "staff", "测试用户", null, 1, null, null,
+                List.of("nurse"), List.of(HOSPITAL_A)));
+
+        // 角色与授权医院都在 update 中变更：失效该用户的授权快照
+        verify(snapshotCache).evictUser(STAFF_ID);
+    }
+
+    @Test
+    void deleteEvictsAuthorizationSnapshot() {
+        asSuperAdmin();
+        when(userMapper.selectById(STAFF_ID)).thenReturn(user(STAFF_ID, "staff"));
+
+        service.delete(STAFF_ID);
+
+        verify(snapshotCache).evictUser(STAFF_ID);
+    }
+
+    @Test
+    void updateStatusEvictsAuthorizationSnapshot() {
+        asSuperAdmin();
+        when(userMapper.selectById(STAFF_ID)).thenReturn(user(STAFF_ID, "staff"));
+
+        service.updateStatus(STAFF_ID, 0);
+
+        verify(snapshotCache).evictUser(STAFF_ID);
+    }
+
+    @Test
+    void failedUpdateDoesNotEvictAuthorizationSnapshot() {
+        asSuperAdmin();
+        when(userMapper.selectById(STAFF_ID)).thenReturn(user(STAFF_ID, "staff"));
+        when(userMapper.selectCount(any())).thenReturn(1L);
+
+        // 用户名冲突（409）：变更没有发生，不应失效授权快照
+        assertThatThrownBy(() -> service.update(STAFF_ID, new SysUserSaveRequest(STAFF_ID, "staff", "测试用户", null,
+                1, null, null, List.of("nurse"), List.of(HOSPITAL_A))))
+                .isInstanceOf(BizException.class)
+                .satisfies(ex -> assertThat(((BizException) ex).getHttpStatus())
+                        .isEqualTo(ErrorCode.CONFLICT.getHttpStatus()));
+        verifyNoInteractions(snapshotCache);
+    }
+
     // ---------- 辅助方法 ----------
+
+    private void asSuperAdmin() {
+        when(currentUserService.isSuperAdmin()).thenReturn(true);
+        // 校验失败时不会读到当前用户，因此不强制该桩被使用
+        lenient().when(currentUserService.requireCurrentUser())
+                .thenReturn(loginUser(ADMIN_ID, "admin", List.of("*:*:*"), List.of(HOSPITAL_A)));
+    }
 
     private void asManager() {
         when(currentUserService.isSuperAdmin()).thenReturn(false);

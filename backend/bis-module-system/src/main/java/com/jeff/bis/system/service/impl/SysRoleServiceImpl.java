@@ -50,6 +50,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     private final CurrentUserService currentUserService;
     private final AuditLogService auditLogService;
     private final GrantGuard grantGuard;
+    private final AuthorizationSnapshotCache snapshotCache;
 
     public SysRoleServiceImpl(SysRoleMapper roleMapper,
                               SysRolePermissionMapper rolePermissionMapper,
@@ -57,7 +58,8 @@ public class SysRoleServiceImpl implements SysRoleService {
                               SysPermissionMapper permissionMapper,
                               CurrentUserService currentUserService,
                               AuditLogService auditLogService,
-                              GrantGuard grantGuard) {
+                              GrantGuard grantGuard,
+                              AuthorizationSnapshotCache snapshotCache) {
         this.roleMapper = roleMapper;
         this.rolePermissionMapper = rolePermissionMapper;
         this.userRoleMapper = userRoleMapper;
@@ -65,6 +67,7 @@ public class SysRoleServiceImpl implements SysRoleService {
         this.currentUserService = currentUserService;
         this.auditLogService = auditLogService;
         this.grantGuard = grantGuard;
+        this.snapshotCache = snapshotCache;
     }
 
     @Override
@@ -127,6 +130,8 @@ public class SysRoleServiceImpl implements SysRoleService {
         if (!new HashSet<>(previousPermissions).equals(new HashSet<>(permissions))) {
             auditPermissionGrant(id, permissions);
         }
+        // 权限或启停变更：提交后失效持有该角色的全部用户的授权快照
+        snapshotCache.evictRole(id);
         return toVO(requireRole(id), permissions);
     }
 
@@ -147,6 +152,7 @@ public class SysRoleServiceImpl implements SysRoleService {
         roleMapper.deleteById(id);
         rolePermissionMapper.delete(new LambdaQueryWrapper<SysRolePermissionDO>()
                 .eq(SysRolePermissionDO::getRoleId, id));
+        snapshotCache.evictRole(id);
     }
 
     @Override

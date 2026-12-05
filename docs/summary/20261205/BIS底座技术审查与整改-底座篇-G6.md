@@ -1,12 +1,12 @@
-# BIS 底座技术审查与整改 · 底座篇（G6～G8）
+# BIS 底座技术审查与整改 · 底座篇（G6）
 
 - 日期：2026-12-05
 - 关联提交或计划：`.jeff/plans/整改BIS底座安全缺陷并补齐基础能力.md`（G6 提交见 git log）
-- 状态：进行中（G6 Redis 可选已完成并通过实机验收；G7、G8 未开始）
+- 状态：已完成（G6 Redis 可选）
 - 未决事项：
   - 内存模式只适用于单实例部署；多实例必须使用 `redis` 模式，本计划不做多实例高可用
 
-本篇是 [`BIS底座技术审查与整改.md`](BIS底座技术审查与整改.md) 的分篇，记录底座能力类目标的发现、修复与验证。
+本篇是 [`BIS底座技术审查与整改.md`](BIS底座技术审查与整改.md) 的分篇，记录 G6 的发现、修复与验证。G7、G8 见[底座篇（G7～G8）](BIS底座技术审查与整改-底座篇-G7-G8.md)。
 
 ## G6 Redis 可选
 
@@ -98,20 +98,3 @@ G6 的第一版实机验收没有通过，暴露出三个单元测试发现不�
 脚本结束时 8080 已恢复为 redis 模式，临时端口（8092、8093）与前端开发服务（8848）均已释放。
 
 验收脚本在 `.tmp/verify/`（不入库）：`g6-store.sh` 为主验收；`g6-probe.sh`（内存模式）与 `g6-probe-redis.sh`（Redis 模式）是排查用的探针，启动临时实例并通过 actuator `env` 端点读取配置的实际取值与来源，今后排查「配置到底生效没有」可以直接复用。
-
-
-### 给后续任务的注意事项
-
-- **新增需要保存的小状态（计数、登记、幂等标记）一律走 `KeyValueStore`**，禁止在业务代码里直接注入 `StringRedisTemplate` 或 `RedisTemplate`，否则内存模式下会启动失败。
-- 纯本地缓存（与存储类型无关）直接用 Caffeine，例如 G7 授权快照缓存、G11 字典缓存；缓存键不需要应用前缀（进程内数据不与他人共享）。
-- 在线用户与强制下线（G14）直接使用 `OnlineSessionRegistry.listActive()` / `expire()`，不要另起一套。
-- **改存储或会话相关代码后，必须同时跑两种模式的实机验收**。内存模式的很多问题在功能上表现不出来（登录照样成功），要看 Cookie 形态、条件评估报告和 actuator `env` 端点的实际取值。
-- Spring Boot 4 的自动配置类换了包名：`org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration`、`org.springframework.boot.session.data.redis.autoconfigure.SessionDataRedisAutoConfiguration`、`org.springframework.boot.session.autoconfigure.SessionAutoConfiguration`；排除配置时写旧包名不会报错，只是不生效。
-- Boot 4 不会替自定义 `SessionRepository` 注册会话过滤器：自定义会话仓库必须配 `@EnableSpringHttpSession`（或等价的 `SpringHttpSessionConfiguration`）。
-- 多个配置档并存时后激活的覆盖先激活的；`setAdditionalProfiles` 加的配置档排在最前。要让某个配置档的条件性设置不被覆盖，用 `spring.config.activate.on-profile` 的表达式（如 `network & !store-memory`），不要依赖书写顺序。
-- Spring Session 的 Cookie 值是 **Base64 编码**的会话 ID；验收脚本里要查 Redis 或做断言，先 `base64 -d`。
-- Boot 4 的测试工具：`UserConfigurations` 在 `org.springframework.boot.context.annotation` 包，不再嵌套在 `ApplicationContextRunner` 里。
-- `SessionProperties.determineTimeout` 在 Boot 4.1.3 中接收 `Supplier<Duration>`，不是 `Duration`；`spring.session.timeout` 优先于 `server.servlet.session.timeout`。
-- 写内存态替代实现时，先反编译或读 Spring 对应实现的字节码确认语义，不要凭印象；本次「读写副本」与「旧 ID 作废」两项就是靠这个发现的。
-- `ExecutorService` 在 Java 17 下不是 `AutoCloseable`（Java 19 才是），测试里要用 `shutdownNow`；`release=17` 编译会直接报错。
-- 本机 shell 的 `grep` 是包装成 `ugrep` 的函数，默认跳过二进制文件；搜 class 文件用 `command grep`。
