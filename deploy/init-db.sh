@@ -16,10 +16,12 @@
 #   cd deploy && cp .env.example .env && 填好口令
 #   ./init-db.sh                 # 初始化 + 验证
 #   ./init-db.sh --no-verify     # 只初始化
+#   ./init-db.sh --test          # 另建集成测试模式 BIS_IT（供 ./mvnw -Pdm-it verify 使用）
 #
 # 可选环境变量：
 #   BIS_ENV_FILE        指定 env 文件路径（默认 ./ .env）
 #   BIS_DM_CONTAINER    指定达梦容器名（默认自动探测 bis-dm8 → jeff-bis-dm8）
+#   BIS_TEST_SCHEMA     集成测试模式名（默认 BIS_IT，仅 --test 生效）
 #
 set -euo pipefail
 
@@ -181,9 +183,11 @@ check_output() {
 # 主流程
 # ---------------------------------------------------------------------------
 VERIFY=1
+TEST_MODE=0
 for arg in "$@"; do
   case "$arg" in
     --no-verify) VERIFY=0 ;;
+    --test) TEST_MODE=1 ;;
     -h|--help)
       sed -n '2,30p' "$0"
       exit 0
@@ -201,6 +205,11 @@ BIS_DB_SCHEMA="${BIS_DB_SCHEMA:-BIS}"
 BIS_APP_USER="${BIS_APP_USER:-BIS_APP}"
 BIS_MIG_USER="${BIS_MIG_USER:-BIS_MIG}"
 
+if [[ "$TEST_MODE" -eq 1 ]]; then
+  # 集成测试使用独立模式：与业务模式完全隔离，测试会清空该模式后重建，绝不碰业务数据
+  BIS_DB_SCHEMA="${BIS_TEST_SCHEMA:-BIS_IT}"
+fi
+
 require_var BIS_DB_SCHEMA "$BIS_DB_SCHEMA"
 require_var BIS_APP_USER "$BIS_APP_USER"
 require_var BIS_APP_PASSWORD "${BIS_APP_PASSWORD:-}"
@@ -214,10 +223,36 @@ state="$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true
 [[ "$state" == "true" ]] || die "容器 $CONTAINER 未在运行，请先启动"
 
 info "目标容器：$CONTAINER"
+if [[ "$TEST_MODE" -eq 1 ]]; then
+  info "集成测试模式：$BIS_DB_SCHEMA（测试会清空该模式重建，不影响业务模式）"
+fi
+info "目标容器：$CONTAINER"
 info "业务模式：$BIS_DB_SCHEMA；迁移账号：$BIS_MIG_USER；应用账号：$BIS_APP_USER"
 
 OUT="$(mktemp)"
 trap 'rm -f "$OUT"' EXIT
+
+if [[ "$TEST_MODE" -eq 1 ]]; then
+  # 集成测试模式每次从零重建：只清空测试模式自身，绝不碰业务模式
+  info "清空集成测试模式 $BIS_DB_SCHEMA 的全部表（测试模式专用）"
+  {
+    printf '%s\n' 'SET LINESHOW OFF;' 'SET FEEDBACK OFF;' 'SET ECHO OFF;' 'SET VERIFY OFF;'
+    cat <<SQL
+DECLARE
+  v_cnt INT;
+  v_sql VARCHAR(300);
+BEGIN
+  FOR r IN (SELECT TABLE_NAME FROM ALL_TABLES WHERE OWNER = '$BIS_DB_SCHEMA') LOOP
+    v_sql := 'DROP TABLE "$BIS_DB_SCHEMA"."' || r.TABLE_NAME || '" CASCADE CONSTRAINTS';
+    EXECUTE IMMEDIATE v_sql;
+  END LOOP;
+END;
+/
+SQL
+  } | run_disql_as_sysdba > "$OUT" 2>&1 || true
+  check_output "$OUT" "清空集成测试模式"
+  : > "$OUT"
+fi
 
 { build_preamble; cat "$SQL_FILE"; } | run_disql_as_sysdba > "$OUT" 2>&1 || true
 check_output "$OUT" "初始化"

@@ -64,4 +64,26 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- 达梦集成测试：./mvnw -Pdm-it verify；需先执行 deploy/init-db.sh 的 test 参数并加载 deploy/.env。
+             用 surefire 而不是 failsafe：本模块的类在 failsafe 的类加载器里不可见（实测），surefire 正常。 -->
+        <profile>
+            <id>dm-it</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <includes>
+                                <include>**/*Test.java</include>
+                                <include>**/*IT.java</include>
+                            </includes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

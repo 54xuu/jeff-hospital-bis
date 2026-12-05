@@ -108,7 +108,7 @@
   - 验收：`./mvnw -q test` 通过，新增用例断言同一用户 20 次请求只加载 1 次、变更后下一次请求即生效。
   - 提交：`perf: 缓存登录用户授权快照`
   - 依赖：G6
-- [ ] G8 自动隔离与达梦集成测试
+- [x] G8 自动隔离与达梦集成测试
   - 开发：`bis-framework` 增加 `DataPermissionInterceptor` 与 `HospitalDataPermissionHandler`，按 `HospitalScopeTables` 给隔离表追加授权医院条件；未注册的表直接报错；超管与无登录态的任务不过滤。`init-db.sh --test` 建独立测试模式 `BIS_IT`；`bis-server` 增加 `*IT` 测试与 Maven profile `dm-it`，每次先清空该模式再跑全量迁移。
   - 验收：`cd backend && set -a && . ../deploy/.env && set +a && ./mvnw -q -Pdm-it verify` 通过，覆盖非超管只见授权医院、按 ID 读外院为空、未注册表报错、超管不限。
   - 提交：`feat: 医院数据自动隔离与达梦集成测试`

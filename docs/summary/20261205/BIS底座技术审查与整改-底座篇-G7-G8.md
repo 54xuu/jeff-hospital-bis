@@ -2,9 +2,10 @@
 
 - 日期：2026-12-06
 - 关联提交或计划：`.jeff/plans/整改BIS底座安全缺陷并补齐基础能力.md`（G6 提交 `0853be5`，G7 见 git log）
-- 状态：进行中（G7 授权快照缓存已完成；G8 未开始）
+- 状态：已完成（G7 授权快照缓存、G8 医院数据自动隔离与达梦集成测试）
 - 未决事项：
   - 授权快照缓存是进程内缓存，多实例之间最迟 60 秒同步；本计划不做跨实例失效广播
+  - 集成测试用 surefire 而非 failsafe 运行（failsafe 的类加载器看不到本模块的类，实测），`-Pdm-it verify` 会顺带跑全部单元测试
 
 本篇是 [`BIS底座技术审查与整改.md`](BIS底座技术审查与整改.md) 的分篇。G6 见[底座篇（G6）](BIS底座技术审查与整改-底座篇-G6.md)。
 
@@ -107,3 +108,66 @@ sequenceDiagram
 - 写内存态替代实现时，先反编译或读 Spring 对应实现的字节码确认语义，不要凭印象；本次「读写副本」与「旧 ID 作废」两项就是靠这个发现的。
 - `ExecutorService` 在 Java 17 下不是 `AutoCloseable`（Java 19 才是），测试里要用 `shutdownNow`；`release=17` 编译会直接报错。
 - 本机 shell 的 `grep` 是包装成 `ugrep` 的函数，默认跳过二进制文件；搜 class 文件用 `command grep`。
+
+## G8 医院数据自动隔离与达梦集成测试
+
+### 发现
+
+- 医院范围原本只靠业务代码里的显式校验（`assertHospitalAccess` 等）。新模块漏写一次校验就会跨院泄露数据，而这类遗漏在界面上看不出来。
+- 同一个坑还有更隐蔽的形态：`SELECT COUNT(*) FROM PATIENT` 这类没有 WHERE 的语句，MyBatis-Plus 自带的数据权限拦截器**整条跳过**，统计口径会跨院。
+- 项目没有集成测试：所有测试都是 Mock Mapper 的单元测试，SQL 正确性（分页、方言、权限）一直靠人工点页面。
+
+### 修复
+
+```mermaid
+flowchart LR
+  SQL["Mapper SQL"] --> MPI["MybatisPlusInterceptor"]
+  MPI --> DP["HospitalDataPermissionInterceptor<br/>（先）"]
+  MPI --> PG["PaginationInnerInterceptor<br/>（后）"]
+  DP --> REG["HospitalScopeTableRegistry"]
+  DP --> SP["HospitalScopeProvider"]
+  REG -->|隔离表| ADD["追加 HOSPITAL_ID IN (授权医院)"]
+  REG -->|全局表| PASS["原样放行"]
+  REG -->|未登记| ERR["抛错：数据范围未登记"]
+  SP -->|无登录态 / 超管| PASS
+```
+
+- `bis-framework` 新增：
+  - `HospitalScopeTableRegistry`：登记隔离表（表名 → 范围列）与全局表；未登记的表直接报错；
+  - `HospitalScopeContributor`：各模块在装配时登记自己的表，模块删除时登记一起消失；
+  - `HospitalScopeProvider`：当前请求的医院范围，由系统模块按登录用户实现；
+  - `HospitalDataPermissionInterceptor`：按表追加条件，SELECT 与 UPDATE / DELETE 都覆盖。
+- 登记：系统模块的 8 张表为全局表；`HOSPITAL` 按 `ID`、`DEPT` 与 `PATIENT` 按 `HOSPITAL_ID` 隔离。
+- 拦截器顺序：数据隔离在分页之前，避免分页先把 SQL 包成派生表导致内层表识别不到。
+- 集成测试：`deploy/init-db.sh --test` 建独立测试模式 `BIS_IT`（每次清空后由迁移器重建，只动测试模式）；`bis-server` 增加 `HospitalDataScopeIT` 与 Maven profile `dm-it`。
+
+### 实机验收中发现的真实缺陷（都是单元测试发现不了的）
+
+1. **拦截器对普通 SELECT 根本没生效**。第一版按 MyBatis-Plus 文档重写 `buildTableExpression`，单测和逻辑都「看起来对」，但实机跑起来条件一个都没加上——此前的隔离效果全部来自服务层原有的显式过滤。用 Mapper DEBUG 日志逐条比对 SQL 才发现：MyBatis-Plus 3.5.18 配 JSqlParser 5 时，普通 SELECT 实际走 `setWhere` + `DataPermissionHandler` 这条路径，父类的 `buildTableExpression` 回调不会触发。
+2. **没有 WHERE 的语句会被整条跳过**。即使走对路径，父类实现也是「有原 WHERE 才拼条件」，`SELECT COUNT(*) FROM PATIENT` 这类统计语句完全不受控，属于静默的跨院数据泄露风险。
+3. **UPDATE / DELETE 的改写不落地**。父类 `beforePrepare` 在同样版本组合下解析了语句但最终 SQL 原样下发（`UPDATE DEPT SET name=? WHERE id=?` 没有医院条件），改外院数据可以成功。改为本类直接接管 `beforePrepare`，解析后重写 `BoundSql`。
+4. **JSqlParser 5 的 `Parenthesis` 不能用构造参数**（`new Parenthesis(expr)` 编译不过，`setExpression` 在空表达式列表上抛 `IndexOutOfBoundsException`）。最终改为「拼 SQL 文本后整条重新解析」，避开父子节点的构造差异。
+
+### 验证
+
+- `cd backend && ./mvnw -q clean package`：单元测试 219 个，0 失败（框架 70、系统 88、医院 13、科室 14、患者 20、服务端 14）。
+- `cd backend && set -a && . ../deploy/.env && set +a && ./mvnw -q -Pdm-it verify`：在真实达梦的 `BIS_IT` 模式上跑 8 个集成测试，全部通过：
+  - 非超管只见授权医院（医院、科室、患者三类查询）；
+  - 按 ID 读外院数据为空；
+  - 改、删外院数据影响 0 行，外院数据未被改动；
+  - 分页查询的总数也只统计授权医院；
+  - 一个医院都没授权的用户查不到任何数据；
+  - 超级管理员不受限；
+  - 没有登录态（启动初始化、定时任务）不受限；
+  - 未登记的表直接报错（`数据范围未登记`）。
+- `.tmp/verify/g8-isolation.sh`（实机，15 项断言全部通过）：上述行为在真实后端上逐条复现；外院数据按 ID 读返回 404（自动隔离使查询为空），显式校验的接口返回 403，外院数据本身未受影响。
+- 前端 `pnpm test:e2e` 2 个用例通过（后端已启用自动隔离）。
+- 回归：`g1-escalation`、`g2-hospital`、`g3-privilege`、`g4-refactor` 全部通过。
+
+### 给后续任务的注意事项
+
+- **新增带医院范围的表（含 `HOSPITAL_ID`）必须在自己模块里登记为隔离表**：`registry.registerIsolated("表名", "HOSPITAL_ID")`；与医院无关的新表登记为全局表。漏登记不会静默放行，执行 SQL 时直接报错（G15 的 `WF_INSTANCE` / `WF_TASK`、G16 的检验报告表都要登记）。
+- **不要用 `@InterceptorIgnore(dataPermission = "true")` 绕过隔离**，除非是后台修复任务并写了注释说明；这是唯一能绕过自动隔离的地方。
+- 集成测试用 `init-db.sh --test` 清空 `BIS_IT`，只动测试模式；不要把它指向业务模式。
+- `HospitalScopeProvider` 必须在框架里保持「无登录态 = 不过滤」的语义，否则定时任务与启动初始化会被挡住；相应地，任何需要跨院的后台任务都是在无登录态下运行的。
+- 判断隔离是否真的生效，看 SQL 日志比对，不要看接口返回——服务层的显式过滤会掩盖拦截器失效。

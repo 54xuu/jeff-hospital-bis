@@ -180,6 +180,15 @@ BIS_STORE_TYPE=memory deploy/run-backend.sh
 cd deploy
 ./init-db.sh                # 初始化 + 验证
 ./init-db.sh --no-verify    # 只初始化
+./init-db.sh --test         # 初始化集成测试模式 BIS_IT（会清空该模式的表后重建）
+```
+
+`--test` 只创建并清空**测试模式** `BIS_IT`（默认，可用 `BIS_TEST_SCHEMA` 改名），业务模式 `BIS` 的数据不受任何影响。
+集成测试的运行方式：
+
+```bash
+cd deploy && ./init-db.sh --test
+cd ../backend && set -a && . ../deploy/.env && set +a && ./mvnw -q -Pdm-it verify
 ```
 
 可选环境变量：`BIS_DM_CONTAINER`（指定达梦容器名，默认自动探测 `bis-dm8` → `jeff-bis-dm8`）、`BIS_ENV_FILE`（指定 env 文件）。
@@ -276,6 +285,10 @@ deploy/run-backend.sh --server.port=8090  # 追加的参数原样传给 jar
 | `GET /api/health/details` | 需登录 | `store`（`redis` / `memory`）、`database`、`redis`（仅 Redis 模式返回）、`schemaVersion`（最新迁移版本）等，供运维排障 |
 
 迁移校验和：已执行脚本的校验和与当前脚本不一致时，后端**默认中止启动**（`BIS_MIGRATION_FAIL_ON_CHECKSUM_MISMATCH` 默认 `true`）。已执行的迁移脚本不得修改，只能新增版本；确认过差异后可临时设为 `false` 先启动再处理。
+
+医院数据隔离：带 `HOSPITAL_ID` 的表（`DEPT`、`PATIENT`，此后新增的流程、检验等表）由 MyBatis 拦截器自动追加
+`HOSPITAL_ID IN (授权医院)`，医院表按主键 `ID` 隔离；全局表（用户、角色、权限、审计）不追加条件。
+未登记的表执行 SQL 会直接报错，新增表时必须在所属模块登记（见后端 `HospitalScopeContributor`）。
 
 表命名约定：底座表用 `SYS_` 前缀，流程表用 `WF_` 前缀，业务域表不加前缀（`HOSPITAL`、`DEPT`、`PATIENT`，V7 起由 `BIS_` 前缀改名）。迁移脚本放在各模块自己的 `src/main/resources/db/migration/dm/`，跨模块脚本放在 `bis-server`；后端启动时按 `classpath*:db/migration/dm/V*__*.sql` 汇总全部模块的脚本。PL/SQL 块以 `END;` 结束、其后单独一行写 `/`；脚本内不要写死模式名，用 `SYS_CONTEXT('USERENV','CURRENT_SCHEMA')` 取当前模式，以便在测试模式上重放。
 

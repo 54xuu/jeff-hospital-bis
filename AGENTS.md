@@ -61,6 +61,8 @@
 - **模块边界**：`bis-framework` 与 `bis-module-system` 是底座，不随业务改动；`hospital` / `dept` / `patient` 是可增删的业务模块。业务模块不得反向依赖底座以外的其他业务模块。
 - 不引入注册中心、配置中心、网关、消息队列、Elasticsearch、Kubernetes。
 - 业务代码不出现数据库类型判断；达梦差异集中在 Mapper、分页方言与迁移脚本。
+- 医院数据隔离：带 `HOSPITAL_ID` 的新表必须在所属模块的 `HospitalScopeContributor` 里登记为隔离表，与医院无关的新表登记为全局表；未登记的表执行 SQL 时直接报错。显式校验（`assertHospitalAccess` / `requireActiveHospital`）保留作兜底与友好报错。
+- 集成测试：`deploy/init-db.sh --test` 清空并重建测试模式 `BIS_IT`，`./mvnw -Pdm-it verify` 在该模式上跑 `*IT`；不得把测试模式指向业务模式 `BIS`。
 - 数据库变更走受控迁移：`db/migration/dm/V<版本>__<描述>.sql` + 迁移器（`bis_schema_version` 表、按序执行、已执行版本幂等、失败即停并保留现场与错误日志）。禁止用 ORM 运行时自动建表 / 改表代替迁移。
 - DDL 使用达梦原生语法，表与字段注释用 `COMMENT ON`；不使用数据库专有函数。
 - 账号分离：应用运行账号只做 DML，迁移账号可 DDL；不以 SYSDBA 运行业务。
