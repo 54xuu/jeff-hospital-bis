@@ -28,7 +28,7 @@ import org.springframework.security.web.context.SecurityContextRepository;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@EnableConfigurationProperties(BisSecurityProperties.class)
+@EnableConfigurationProperties({BisSecurityProperties.class, PasswordPolicyProperties.class})
 public class BisSecurityConfig {
 
     @Bean

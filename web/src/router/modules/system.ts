@@ -31,6 +31,16 @@ export default {
       }
     },
     {
+      path: "/system/profile",
+      name: "SystemProfile",
+      component: () => import("@/views/system/profile/index.vue"),
+      meta: {
+        title: "个人中心",
+        // 从右上角用户菜单进入，不在左侧菜单显示
+        showLink: false
+      }
+    },
+    {
       path: "/system/audit",
       name: "SystemAudit",
       component: () => import("@/views/system/audit/index.vue"),

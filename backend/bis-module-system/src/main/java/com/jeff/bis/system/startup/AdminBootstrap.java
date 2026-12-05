@@ -87,6 +87,9 @@ public class AdminBootstrap implements ApplicationRunner {
         SysUserDO admin = new SysUserDO();
         admin.setUsername(username);
         admin.setPasswordHash(passwordEncoder.encode(password));
+        // 初始化管理员不强制改密：密码是本次部署时设置的
+        admin.setPasswordUpdatedAt(now);
+        admin.setMustChangePassword(0);
         admin.setDisplayName(SUPER_ADMIN_ROLE_NAME);
         admin.setStatus(STATUS_ENABLED);
         admin.setRemark("系统初始化管理员");

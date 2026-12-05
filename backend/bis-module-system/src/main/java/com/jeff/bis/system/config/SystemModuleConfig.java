@@ -29,6 +29,7 @@ public class SystemModuleConfig {
                 "SYS_USER_ROLE",
                 "SYS_USER_HOSPITAL",
                 "SYS_AUDIT_LOG",
+                "SYS_USER_PASSWORD_HISTORY",
                 "BIS_SCHEMA_VERSION");
     }
 }

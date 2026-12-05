@@ -2,6 +2,7 @@ package com.jeff.bis.system.controller;
 
 import com.jeff.bis.framework.common.ApiResponse;
 import com.jeff.bis.system.service.AuthService;
+import com.jeff.bis.system.vo.ChangePasswordRequest;
 import com.jeff.bis.system.vo.LoginRequest;
 import com.jeff.bis.system.vo.UserSnapshotVO;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,6 +40,15 @@ public class AuthController {
     @GetMapping("/me")
     public ApiResponse<UserSnapshotVO> me() {
         return ApiResponse.success(authService.currentSnapshot());
+    }
+
+    /**
+     * 修改自己的密码；成功后强制改密标记解除。
+     */
+    @PostMapping("/password")
+    public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(request);
+        return ApiResponse.success();
     }
 
     @PostMapping("/logout")

@@ -27,6 +27,12 @@ public class SysUserDO {
     private LocalDateTime createTime;
     private String updateBy;
     private LocalDateTime updateTime;
+    /** 是否需要强制修改密码：1 是 / 0 否 */
+    private Integer mustChangePassword;
+    /** 密码最近一次修改时间 */
+    private LocalDateTime passwordUpdatedAt;
+    /** 最近一次登录成功时间 */
+    private LocalDateTime lastLoginAt;
 
     public Long getId() {
         return id;
@@ -122,5 +128,29 @@ public class SysUserDO {
 
     public void setUpdateTime(LocalDateTime updateTime) {
         this.updateTime = updateTime;
+    }
+
+    public Integer getMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(Integer mustChangePassword) {
+        this.mustChangePassword = mustChangePassword;
+    }
+
+    public LocalDateTime getPasswordUpdatedAt() {
+        return passwordUpdatedAt;
+    }
+
+    public void setPasswordUpdatedAt(LocalDateTime passwordUpdatedAt) {
+        this.passwordUpdatedAt = passwordUpdatedAt;
+    }
+
+    public LocalDateTime getLastLoginAt() {
+        return lastLoginAt;
+    }
+
+    public void setLastLoginAt(LocalDateTime lastLoginAt) {
+        this.lastLoginAt = lastLoginAt;
     }
 }

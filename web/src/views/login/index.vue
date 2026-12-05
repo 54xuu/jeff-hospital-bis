@@ -43,10 +43,18 @@ async function onSubmit() {
   loading.value = true;
   errorMsg.value = "";
   try {
-    await useUserStoreHook().loginByUsername({
+    const snapshot = await useUserStoreHook().loginByUsername({
       username,
       password: form.password
     });
+    // 管理员重置或密码过期：先到个人中心改密，再回到原目标页
+    if (snapshot?.mustChangePassword) {
+      await router.replace({
+        path: "/system/profile",
+        query: { forcePassword: "1", redirect: resolveRedirect() }
+      });
+      return;
+    }
     await router.replace(resolveRedirect());
   } catch (error) {
     // 展示服务端返回的具体原因（如「账号锁定 15 分钟」）或网络错误

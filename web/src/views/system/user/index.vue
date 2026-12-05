@@ -94,11 +94,11 @@ const rules: FormRules = {
     {
       validator: (_rule, value, callback) => {
         if (!form.id && !value) {
-          callback(new Error("新增用户必须设置口令"));
+          callback(new Error("新增用户必须设置密码"));
           return;
         }
         if (value && value.length < 8) {
-          callback(new Error("口令长度不能少于 8 位"));
+          callback(new Error("密码长度不能少于 8 位"));
           return;
         }
         callback();
@@ -271,14 +271,14 @@ async function handleResetPassword(row: SystemUserItem) {
   let value: string;
   try {
     const result = await ElMessageBox.prompt(
-      `为用户「${row.username}」设置新口令（不少于 8 位）`,
-      "重置口令",
+      `为用户「${row.username}」设置新密码（不少于 8 位）`,
+      "重置密码",
       {
         inputType: "password",
         confirmButtonText: "确认重置",
         cancelButtonText: "取消",
         inputValidator: (input: string) =>
-          input && input.length >= 8 ? true : "口令长度不能少于 8 位"
+          input && input.length >= 8 ? true : "密码长度不能少于 8 位"
       }
     );
     value = result.value;
@@ -287,7 +287,7 @@ async function handleResetPassword(row: SystemUserItem) {
   }
   try {
     await resetUserPassword(row.id, value);
-    message("口令已重置", { type: "success" });
+    message("密码已重置", { type: "success" });
   } catch (error) {
     message(errorText(error), { type: "error" });
   }
@@ -422,7 +422,7 @@ onMounted(async () => {
             type="primary"
             @click="handleResetPassword(row as SystemUserItem)"
           >
-            重置口令
+            重置密码
           </el-button>
           <el-button
             v-if="canDelete"

@@ -118,7 +118,7 @@
   - 验收：`./mvnw -q test` 通过；`.tmp/verify/g9-audit.sh` 断言翻页不产生审计、改科室产生含 IP 的审计、错误方法返回 405。
   - 提交：`feat: 完善审计字段与覆盖范围并补齐异常处理`
   - 依赖：G8
-- [ ] G10 登录加固、密码策略与个人中心
+- [x] G10 登录加固、密码策略与个人中心
   - 开发：`AuthServiceImpl` 先验密码再报停用，增加按 IP 的失败计数；新增 `bis.security.password`（长度、复杂度、有效期 90 天、历史次数、重置后强制改密）；V9 给 `SYS_USER` 增加强制改密、密码更新时间、最近登录时间，新增 `SYS_USER_PASSWORD_HISTORY`；提供 `/api/system/auth/password` 与 `/profile`；前端新增个人中心页与强制改密跳转，界面与提示统一用「密码」。
   - 验收：`./mvnw -q test` 通过；`.tmp/verify/g10-password.sh` 断言弱密码 400、首次登录被引导改密、旧密码错误 400、改密后旧密码不能登录。
   - 提交：`feat: 密码策略与个人中心`

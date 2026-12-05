@@ -69,6 +69,11 @@ public class BisSecurityProperties {
         private int maxFailAttempts = 5;
 
         /**
+         * 同一 IP 允许的连续失败次数（跨用户名），达到即锁定该 IP。
+         */
+        private int maxIpFailAttempts = 20;
+
+        /**
          * 锁定时长（分钟），同时作为失败计数的有效窗口。
          */
         private int lockMinutes = 15;
@@ -83,6 +88,14 @@ public class BisSecurityProperties {
 
         public int getLockMinutes() {
             return lockMinutes;
+        }
+
+        public int getMaxIpFailAttempts() {
+            return maxIpFailAttempts;
+        }
+
+        public void setMaxIpFailAttempts(int maxIpFailAttempts) {
+            this.maxIpFailAttempts = maxIpFailAttempts;
         }
 
         public void setLockMinutes(int lockMinutes) {

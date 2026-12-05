@@ -29,4 +29,21 @@ public interface AuthService {
      * 登出：使服务端会话失效。
      */
     void logout(HttpServletRequest httpRequest);
+
+    /**
+     * 修改当前用户密码：校验当前密码、按策略校验新密码、记录历史，并解除强制改密标记。
+     *
+     * @throws com.jeff.bis.framework.common.BizException 当前密码错误或新密码不合规（400）
+     */
+    void changePassword(com.jeff.bis.system.vo.ChangePasswordRequest request);
+
+    /**
+     * 当前用户的个人资料。
+     */
+    com.jeff.bis.system.vo.ProfileVO profile();
+
+    /**
+     * 修改当前用户的显示名与联系电话。
+     */
+    com.jeff.bis.system.vo.ProfileVO updateProfile(com.jeff.bis.system.vo.UpdateProfileRequest request);
 }

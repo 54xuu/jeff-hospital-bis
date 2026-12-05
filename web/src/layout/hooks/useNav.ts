@@ -100,6 +100,16 @@ export function useNav() {
     useUserStoreHook().logOut();
   }
 
+  /** 个人中心 */
+  function goProfile() {
+    router.push("/system/profile");
+  }
+
+  /** 修改密码：个人中心页内定位到密码表单 */
+  function goChangePassword() {
+    router.push({ path: "/system/profile", query: { tab: "password" } });
+  }
+
   function backTopMenu() {
     router.push(getTopMenu()?.path);
   }
@@ -147,6 +157,8 @@ export function useNav() {
     device,
     layout,
     logout,
+    goProfile,
+    goChangePassword,
     routers,
     $storage,
     isFullscreen,

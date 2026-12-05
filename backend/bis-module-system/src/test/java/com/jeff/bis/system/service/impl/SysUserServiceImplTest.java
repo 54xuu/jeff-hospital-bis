@@ -83,6 +83,8 @@ class SysUserServiceImplTest {
     private LoginLockService loginLockService;
     @Mock
     private AuthorizationSnapshotCache snapshotCache;
+    @Mock
+    private PasswordManager passwordManager;
 
     private SysUserServiceImpl service;
 
@@ -94,7 +96,7 @@ class SysUserServiceImplTest {
                 userHospitalMapper, currentUserService);
         service = new SysUserServiceImpl(userMapper, roleMapper, userRoleMapper, userHospitalMapper,
                 passwordEncoder, currentUserService, userHospitalService, auditLogService, loginLockService,
-                grantGuard, snapshotCache);
+                grantGuard, snapshotCache, passwordManager);
     }
 
     @Test

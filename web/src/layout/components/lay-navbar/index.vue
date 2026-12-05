@@ -9,6 +9,8 @@ import LaySidebarTopCollapse from "../lay-sidebar/components/SidebarTopCollapse.
 
 import GlobalizationIcon from "@/assets/svg/globalization.svg?component";
 import LogoutCircleRLine from "~icons/ri/logout-circle-r-line";
+import LockLine from "~icons/ri/lock-line";
+import UserLine from "~icons/ri/user-line";
 import Setting from "~icons/ri/settings-3-line";
 import Check from "~icons/ep/check";
 
@@ -16,6 +18,8 @@ const {
   layout,
   device,
   logout,
+  goProfile,
+  goChangePassword,
   onPanel,
   pureApp,
   username,
@@ -92,6 +96,14 @@ const { t, locale, translationCh, translationEn } = useTranslationLang();
         </span>
         <template #dropdown>
           <el-dropdown-menu class="logout">
+            <el-dropdown-item @click="goProfile">
+              <IconifyIconOffline :icon="UserLine" style="margin: 5px" />
+              个人中心
+            </el-dropdown-item>
+            <el-dropdown-item @click="goChangePassword">
+              <IconifyIconOffline :icon="LockLine" style="margin: 5px" />
+              修改密码
+            </el-dropdown-item>
             <el-dropdown-item @click="logout">
               <IconifyIconOffline
                 :icon="LogoutCircleRLine"

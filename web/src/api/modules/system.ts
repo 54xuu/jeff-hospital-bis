@@ -29,7 +29,7 @@ export interface SystemUserQuery extends PageParams {
   hospitalId?: string;
 }
 
-/** 系统用户新增 / 编辑表单（编辑时 `password` 非空则重置口令） */
+/** 系统用户新增 / 编辑表单（编辑时 `password` 非空则重置密码） */
 export type SystemUserForm = Omit<SystemUserItem, "id" | "createTime"> & {
   id?: string;
   password?: string;
@@ -124,6 +124,31 @@ export interface AuditLogItem {
   createTime?: string;
 }
 
+/** 修改自己的密码（任何已登录用户可用） */
+export const changePassword = (data: {
+  currentPassword: string;
+  newPassword: string;
+}) => http.post<void>("/api/system/auth/password", data);
+
+/** 个人资料 */
+export interface ProfileInfo {
+  userId: string;
+  username: string;
+  displayName: string;
+  phone?: string;
+  roleCodes: string[];
+  lastLoginAt?: string;
+  passwordUpdatedAt?: string;
+  mustChangePassword: boolean;
+}
+
+/** 查看个人资料 */
+export const getProfile = () => http.get<ProfileInfo>("/api/system/profile");
+
+/** 修改个人资料（只能改显示名与联系电话） */
+export const updateProfile = (data: { displayName: string; phone?: string }) =>
+  http.put<ProfileInfo>("/api/system/profile", data);
+
 /** 审计日志分页查询条件 */
 export interface AuditLogQuery extends PageParams {
   keyword?: string;
@@ -141,7 +166,7 @@ export interface AuditLogQuery extends PageParams {
 export const getUserPage = (params: SystemUserQuery) =>
   http.get<PageResult<SystemUserItem>>("/api/system/user/page", params);
 
-/** 新增用户（权限码 `system:user:save`，口令必填且不少于 8 位） */
+/** 新增用户（权限码 `system:user:save`，密码必填且不少于 8 位） */
 export const createUser = (data: SystemUserForm) =>
   http.post<SystemUserItem>("/api/system/user", data);
 
@@ -157,7 +182,7 @@ export const deleteUser = (id: string) =>
 export const updateUserStatus = (id: string, status: EnableStatus) =>
   http.put<void>(`/api/system/user/${id}/status`, { status });
 
-/** 重置用户口令（权限码 `system:user:save`，口令不少于 8 位） */
+/** 重置用户密码（权限码 `system:user:save`，密码不少于 8 位） */
 export const resetUserPassword = (id: string, password: string) =>
   http.put<void>(`/api/system/user/${id}/password`, { password });
 

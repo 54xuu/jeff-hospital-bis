@@ -3,6 +3,8 @@ package com.jeff.bis.system.service.impl;
 import com.jeff.bis.framework.audit.AuditRecord;
 import com.jeff.bis.framework.common.BizException;
 import com.jeff.bis.framework.common.ErrorCode;
+import com.jeff.bis.framework.security.PasswordPolicy;
+import com.jeff.bis.framework.security.PasswordPolicyProperties;
 import com.jeff.bis.framework.store.OnlineSessionRegistry;
 import com.jeff.bis.system.entity.SysUserDO;
 import com.jeff.bis.system.mapper.SysUserMapper;
@@ -70,6 +72,8 @@ class AuthServiceImplTest {
     private ObjectProvider<HospitalInfoProvider> hospitalInfoProvider;
     @Mock
     private OnlineSessionRegistry onlineSessionRegistry;
+    @Mock
+    private PasswordManager passwordManager;
 
     private AuthServiceImpl authService;
     private SysUserDO user;
@@ -78,7 +82,7 @@ class AuthServiceImplTest {
     void setUp() {
         authService = new AuthServiceImpl(userMapper, PASSWORD_ENCODER, loginLockService, securitySnapshotService,
                 currentUserService, auditLogService, securityContextRepository, hospitalInfoProvider,
-                onlineSessionRegistry);
+                onlineSessionRegistry, passwordManager, new PasswordPolicy(new PasswordPolicyProperties()));
         user = new SysUserDO();
         user.setId(USER_ID);
         user.setUsername(USERNAME);
@@ -163,6 +167,61 @@ class AuthServiceImplTest {
         verify(loginLockService, never()).recordFailure(anyString());
         verify(auditLogService).record(USERNAME, "auth:login", "user", String.valueOf(USER_ID),
                 AuditRecord.AuditResult.FAILURE, "账号已停用");
+    }
+
+    @Test
+    void disabledAccountWithWrongPasswordReportsBadCredentials() {
+        // 先验密码再报停用：避免通过「账号已停用」的提示枚举出哪些用户名存在
+        user.setStatus(STATUS_DISABLED);
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest(USERNAME, WRONG_PASSWORD),
+                new MockHttpServletRequest(), new MockHttpServletResponse()))
+                .isInstanceOf(BizException.class)
+                .hasMessage("用户名或密码错误");
+        verify(loginLockService).recordFailure(USERNAME);
+        verify(loginLockService).recordFailureByIp(anyString());
+    }
+
+    @Test
+    void lockedIpRejectsBeforePasswordCheck() {
+        when(loginLockService.remainingLockSecondsByIp(anyString())).thenReturn(600L);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest(USERNAME, RAW_PASSWORD),
+                new MockHttpServletRequest(), new MockHttpServletResponse()))
+                .isInstanceOf(BizException.class)
+                .hasMessageContaining("当前网络登录失败次数过多")
+                .hasMessageContaining("10 分钟");
+        verify(userMapper, never()).selectOne(any());
+    }
+
+    @Test
+    void loginReportsMustChangePasswordWhenFlagSet() {
+        user.setMustChangePassword(1);
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+        when(securitySnapshotService.loadLoginUser(USER_ID)).thenReturn(loginUser());
+        when(hospitalInfoProvider.getIfAvailable()).thenReturn(null);
+
+        UserSnapshotVO snapshot = authService.login(new LoginRequest(USERNAME, RAW_PASSWORD),
+                new MockHttpServletRequest(), new MockHttpServletResponse());
+
+        assertThat(snapshot.mustChangePassword()).isTrue();
+    }
+
+    @Test
+    void loginReportsMustChangePasswordWhenPasswordExpired() {
+        // 从未记录密码修改时间：按策略视为已过期，强制用户改密
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+        when(securitySnapshotService.loadLoginUser(USER_ID)).thenReturn(loginUser());
+        when(hospitalInfoProvider.getIfAvailable()).thenReturn(null);
+
+        UserSnapshotVO snapshot = authService.login(new LoginRequest(USERNAME, RAW_PASSWORD),
+                new MockHttpServletRequest(), new MockHttpServletResponse());
+
+        assertThat(snapshot.mustChangePassword()).isTrue();
     }
 
     @Test

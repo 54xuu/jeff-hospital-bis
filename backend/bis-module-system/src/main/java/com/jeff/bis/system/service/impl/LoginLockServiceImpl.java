@@ -19,6 +19,8 @@ import java.time.Duration;
 public class LoginLockServiceImpl implements LoginLockService {
 
     private static final String FAIL_KEY_SUFFIX = "login:fail:";
+    private static final String IP_FAIL_KEY_SUFFIX = "login:fail:ip:";
+    private static final String IP_LOCK_KEY_SUFFIX = "login:lock:ip:";
     private static final String LOCK_KEY_SUFFIX = "login:lock:";
     private static final String LOCK_VALUE = "1";
     private static final int MAX_USERNAME_KEY_LENGTH = 64;
@@ -59,6 +61,50 @@ public class LoginLockServiceImpl implements LoginLockService {
     @Override
     public void clear(String username) {
         store.delete(failKey(username), lockKey(username));
+    }
+
+    @Override
+    public long remainingLockSecondsByIp(String clientIp) {
+        if (clientIp == null || clientIp.isBlank()) {
+            return 0;
+        }
+        long seconds = store.getExpireSeconds(ipLockKey(clientIp));
+        return seconds <= 0 ? 0 : seconds;
+    }
+
+    @Override
+    public void recordFailureByIp(String clientIp) {
+        if (clientIp == null || clientIp.isBlank()) {
+            return;
+        }
+        // IP 扫描的门槛比单账号略高，避免正常用户偶发输错被整片网络挡住
+        int maxFailAttempts = Math.max(1, securityProperties.getLogin().getMaxIpFailAttempts());
+        Duration lockDuration = Duration.ofMinutes(Math.max(1, securityProperties.getLogin().getLockMinutes()));
+        String failKey = ipFailKey(clientIp);
+        long current = store.increment(failKey);
+        if (current == 1) {
+            store.expire(failKey, lockDuration);
+        }
+        if (current >= maxFailAttempts) {
+            store.set(ipLockKey(clientIp), LOCK_VALUE, lockDuration);
+            store.delete(failKey);
+        }
+    }
+
+    @Override
+    public void clearByIp(String clientIp) {
+        if (clientIp == null || clientIp.isBlank()) {
+            return;
+        }
+        store.delete(ipFailKey(clientIp), ipLockKey(clientIp));
+    }
+
+    private String ipFailKey(String clientIp) {
+        return appProperties.redisNamespace() + IP_FAIL_KEY_SUFFIX + clientIp;
+    }
+
+    private String ipLockKey(String clientIp) {
+        return appProperties.redisNamespace() + IP_LOCK_KEY_SUFFIX + clientIp;
     }
 
     private String failKey(String username) {

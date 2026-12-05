@@ -22,6 +22,8 @@ export interface UserSnapshot {
   permissions: Array<string>;
   hospitals: Array<HospitalBrief>;
   defaultHospitalId: string;
+  /** 是否必须先修改密码（管理员重置或密码过期） */
+  mustChangePassword?: boolean;
 }
 
 /**

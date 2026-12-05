@@ -78,9 +78,25 @@ bis:
       - /api/system/auth/login
       - /api/system/auth/logout
     login:
-      # 登录失败锁定：连续失败达到次数即锁定，计数与锁定状态存 Redis
+      # 登录失败锁定：连续失败达到次数即锁定，计数与锁定状态存 Redis（或内存模式下的进程内存）
       max-fail-attempts: ${BIS_LOGIN_MAX_FAIL_ATTEMPTS:5}
+      # 同一 IP 跨用户名的连续失败上限，用于拦住扫描撞库
+      max-ip-fail-attempts: ${BIS_LOGIN_MAX_IP_FAIL_ATTEMPTS:20}
       lock-minutes: ${BIS_LOGIN_LOCK_MINUTES:15}
+    password:
+      # 密码策略：长度、复杂度、有效期与历史不得重复。统一界面上称「密码」，安全文档里才用「口令」。
+      min-length: ${BIS_PASSWORD_MIN_LENGTH:8}
+      max-length: ${BIS_PASSWORD_MAX_LENGTH:64}
+      require-uppercase: ${BIS_PASSWORD_REQUIRE_UPPERCASE:true}
+      require-lowercase: ${BIS_PASSWORD_REQUIRE_LOWERCASE:true}
+      require-digit: ${BIS_PASSWORD_REQUIRE_DIGIT:true}
+      require-symbol: ${BIS_PASSWORD_REQUIRE_SYMBOL:false}
+      # 有效期（天），0 表示不过期；过期后登录需要先改密
+      max-age-days: ${BIS_PASSWORD_MAX_AGE_DAYS:90}
+      # 不得与最近多少次的历史密码相同，0 表示不限制
+      history-count: ${BIS_PASSWORD_HISTORY_COUNT:5}
+      # 管理员重置后强制用户下次登录修改
+      force-change-after-reset: ${BIS_PASSWORD_FORCE_CHANGE_AFTER_RESET:true}
   system:
     admin:
       # 初始化管理员：仅首次启动且账号不存在时创建，仓库不提供任何默认口令

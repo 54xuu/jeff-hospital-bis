@@ -12,6 +12,7 @@ import java.util.List;
  * @param permissions       权限码；持有全权限码 {@code *:*:*} 时只返回该码
  * @param hospitals         授权医院；超级管理员为空列表表示不限
  * @param defaultHospitalId 默认医院 ID（无授权医院时为空）
+ * @param mustChangePassword 是否必须先修改密码（管理员重置或密码过期时为 true）
  */
 public record UserSnapshotVO(
         Long userId,
@@ -20,5 +21,6 @@ public record UserSnapshotVO(
         List<String> roleCodes,
         List<String> permissions,
         List<HospitalBrief> hospitals,
-        Long defaultHospitalId) {
+        Long defaultHospitalId,
+        boolean mustChangePassword) {
 }

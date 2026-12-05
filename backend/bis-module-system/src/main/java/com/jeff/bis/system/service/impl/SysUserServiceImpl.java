@@ -47,7 +47,6 @@ public class SysUserServiceImpl implements SysUserService {
 
     private static final int STATUS_ENABLED = 1;
     private static final int STATUS_DISABLED = 0;
-    private static final int PASSWORD_MIN_LENGTH = 8;
     private static final String HOSPITAL_BIND_ACTION = "hospital:bind";
 
     private final SysUserMapper userMapper;
@@ -61,6 +60,7 @@ public class SysUserServiceImpl implements SysUserService {
     private final LoginLockService loginLockService;
     private final GrantGuard grantGuard;
     private final AuthorizationSnapshotCache snapshotCache;
+    private final PasswordManager passwordManager;
 
     public SysUserServiceImpl(SysUserMapper userMapper,
                               SysRoleMapper roleMapper,
@@ -72,7 +72,8 @@ public class SysUserServiceImpl implements SysUserService {
                               AuditLogService auditLogService,
                               LoginLockService loginLockService,
                               GrantGuard grantGuard,
-                              AuthorizationSnapshotCache snapshotCache) {
+                              AuthorizationSnapshotCache snapshotCache,
+                              PasswordManager passwordManager) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
@@ -84,6 +85,7 @@ public class SysUserServiceImpl implements SysUserService {
         this.loginLockService = loginLockService;
         this.grantGuard = grantGuard;
         this.snapshotCache = snapshotCache;
+        this.passwordManager = passwordManager;
     }
 
     @Override
@@ -124,7 +126,7 @@ public class SysUserServiceImpl implements SysUserService {
     @Transactional
     public SysUserVO create(SysUserSaveRequest request) {
         String username = request.username().trim();
-        requirePassword(request.password());
+        passwordManager.validateNewPassword(null, username, request.password());
         ensureUsernameAvailable(username, null);
         grantGuard.assertRolesGrantable(request.roleCodes());
         List<SysRoleDO> roles = resolveRoles(request.roleCodes());
@@ -135,7 +137,10 @@ public class SysUserServiceImpl implements SysUserService {
         String operator = currentUsername();
         SysUserDO entity = new SysUserDO();
         entity.setUsername(username);
-        entity.setPasswordHash(passwordEncoder.encode(request.password()));
+        String passwordHash = passwordEncoder.encode(request.password());
+        entity.setPasswordHash(passwordHash);
+        entity.setPasswordUpdatedAt(now);
+        entity.setMustChangePassword(0);
         entity.setDisplayName(request.displayName().trim());
         entity.setPhone(trimToNull(request.phone()));
         entity.setStatus(request.status() == null ? STATUS_ENABLED : request.status());
@@ -146,6 +151,7 @@ public class SysUserServiceImpl implements SysUserService {
         entity.setUpdateBy(operator);
         entity.setUpdateTime(now);
         insert(entity);
+        passwordManager.record(entity.getId(), passwordHash);
         bindRoles(entity.getId(), roles);
         bindHospitals(entity.getId(), hospitalIds);
         return toVO(entity, roleCodes(roles), hospitalIds);
@@ -178,8 +184,11 @@ public class SysUserServiceImpl implements SysUserService {
                 .set(SysUserDO::getUpdateBy, currentUsername())
                 .set(SysUserDO::getUpdateTime, LocalDateTime.now());
         if (StringUtils.hasText(request.password())) {
-            requirePassword(request.password());
-            wrapper.set(SysUserDO::getPasswordHash, passwordEncoder.encode(request.password()));
+            passwordManager.validateNewPassword(id, username, request.password());
+            String newHash = passwordEncoder.encode(request.password());
+            wrapper.set(SysUserDO::getPasswordHash, newHash)
+                    .set(SysUserDO::getPasswordUpdatedAt, LocalDateTime.now());
+            passwordManager.record(id, newHash);
             loginLockService.clear(username);
         }
         userMapper.update(null, wrapper);
@@ -234,12 +243,17 @@ public class SysUserServiceImpl implements SysUserService {
     public void resetPassword(Long id, String password) {
         SysUserDO existing = requireUser(id);
         grantGuard.assertUserManageable(id);
-        requirePassword(password);
+        passwordManager.validateNewPassword(id, existing.getUsername(), password);
+        String hash = passwordEncoder.encode(password);
         userMapper.update(null, new LambdaUpdateWrapper<SysUserDO>()
                 .eq(SysUserDO::getId, id)
-                .set(SysUserDO::getPasswordHash, passwordEncoder.encode(password))
+                .set(SysUserDO::getPasswordHash, hash)
+                .set(SysUserDO::getPasswordUpdatedAt, LocalDateTime.now())
+                // 管理员重置后强制用户下次登录修改
+                .set(SysUserDO::getMustChangePassword, 1)
                 .set(SysUserDO::getUpdateBy, currentUsername())
                 .set(SysUserDO::getUpdateTime, LocalDateTime.now()));
+        passwordManager.record(id, hash);
         loginLockService.clear(existing.getUsername());
     }
 
@@ -404,12 +418,6 @@ public class SysUserServiceImpl implements SysUserService {
     private static SysUserVO toVO(SysUserDO entity, List<String> roleCodes, List<Long> hospitalIds) {
         return new SysUserVO(entity.getId(), entity.getUsername(), entity.getDisplayName(), entity.getPhone(),
                 entity.getStatus(), entity.getRemark(), roleCodes, hospitalIds, entity.getCreateTime());
-    }
-
-    private static void requirePassword(String password) {
-        if (!StringUtils.hasText(password) || password.length() < PASSWORD_MIN_LENGTH) {
-            throw new BizException(ErrorCode.BAD_REQUEST, "口令长度不能少于 " + PASSWORD_MIN_LENGTH + " 位");
-        }
     }
 
     private static String trimToNull(String value) {
