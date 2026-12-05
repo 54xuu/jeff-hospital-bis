@@ -67,7 +67,7 @@ sp_set_para_value(1, 'ENABLE_BLOB_CMP_FLAG', 1);
 实测结论：
 
 - 实例参数：`COMPATIBLE_MODE=0`（达梦原生模式，**不能用 MySQL 语法**）、`CASE_SENSITIVE=1`、`CHARSET=1`、`PAGE_SIZE=16`、`ENABLE_BLOB_CMP_FLAG=1`、`GRANT_SCHEMA=0`；
-- 业务模式 `BIS`，属主为迁移账号 `BIS_MIG`；应用账号 `BIS_APP` 仅 `CREATE SESSION` + 逐表 DML；
+- 业务模式 `BIS`，属主为迁移账号 `BIS_MIG`；应用账号 `BIS_APP` 仅 `CREATE SESSION` + 逐表 DML（按最小权限矩阵：审计表 `SYS_AUDIT_LOG` 只增不改、版本记录表 `BIS_SCHEMA_VERSION` 只读，其余表完整 DML）；
 - `disql`（`/opt/dmdbms/bin/disql`）可正常登录；`dexp` / `dimp` 可用于备份与恢复；
 - 数据已持久化到宿主机卷，删除或重建容器不会丢数据（`docker-compose down` 不删命名卷）。
 
@@ -164,7 +164,17 @@ cd deploy
 2. 建应用运行账号 `BIS_APP`（不存在才建）；
 3. 授予系统权限：迁移账号 `CREATE SESSION` + `CREATE TABLE / VIEW / INDEX / SEQUENCE / PROCEDURE / TRIGGER`；应用账号仅 `CREATE SESSION`；
 4. 建业务模式 `BIS`，**属主设为迁移账号**（不存在才建）；
-5. 授权同步：把模式 `BIS` 下已有表（`SELECT/INSERT/UPDATE/DELETE`）、视图（`SELECT`）、序列（`SELECT`）的权限授予应用账号。
+5. 授权同步：按最小权限矩阵把模式 `BIS` 下已有表的权限授予应用账号，视图（`SELECT`）、序列（`SELECT`）照常授予，并回收应用账号在受限表上多出的权限。
+
+最小权限矩阵（`SYSDBA` 的初始化脚本与后端迁移器 `DatabaseMigrator.grantDml` 各同步一次，两处必须保持一致）：
+
+| 表 | 应用账号权限 | 原因 |
+| --- | --- | --- |
+| `SYS_AUDIT_LOG` | `SELECT`、`INSERT` | 审计日志只追加，应用账号不能改写或删除已写入的记录 |
+| `BIS_SCHEMA_VERSION` | `SELECT` | 迁移版本记录只由迁移账号写入 |
+| 其余表 | `SELECT`、`INSERT`、`UPDATE`、`DELETE` | 正常业务读写 |
+
+后端每次启动时，迁移器都会按矩阵重新同步，并回收它此前多授的权限；因此即使数据库是用旧版本脚本初始化的，升级后也会自动收敛到最小权限。
 
 ### 幂等与安全
 
@@ -184,7 +194,9 @@ cd deploy
 - 因此**业务模式必须由迁移账号拥有**，迁移脚本才能在其中建表。`init-db.sh` 在新建模式时把属主设为 `BIS_MIG`；
 - 模式已存在时脚本**不会变更属主**（避免破坏已有数据），只打印警告。若该模式属主不是迁移账号，迁移脚本将无法在其中建表——此时请改用全新实例（由脚本创建模式），或由 DBA 人工处理；
 - 达梦**不存在** `CREATE FUNCTION` / `CREATE TYPE` 系统权限（实测语法错误），存储函数由 `CREATE PROCEDURE` 权限覆盖；本项目不使用存储过程；
-- 对象级授权 `GRANT SELECT, INSERT, UPDATE, DELETE ON <模式>.<表> TO <用户>` 可用，重复授权不报错；
+- 对象级授权 `GRANT SELECT, INSERT, UPDATE, DELETE ON <模式>.<表> TO <用户>` 可用，重复授权不报错；越权操作返回 `-5501`（无 INSERT 权限）、`-5502`（无 DELETE 权限）、`-5503`（无 UPDATE 权限）；
+- 达梦的 `ALL_TAB_PRIVS` 列名为 `OWNER`（不是 Oracle 的 `TABLE_SCHEMA`）；按授权人各记一行，`SYSDBA` 与迁移账号分别授权时同一权限会出现两行；
+- PL/SQL 块内**不能出现中文**（disql 在 POSIX locale 下会报 `-2007` 语法错误），块内注释必须用 ASCII；
 - `CREATE SCHEMA` 语句会让 disql 进入续行模式并吞掉后续语句，因此脚本中通过 PL/SQL `EXECUTE IMMEDIATE` 执行。
 
 ### 验证方式
@@ -214,8 +226,8 @@ EOF
 验证通过的判据：
 
 - `BIS_APP`、`BIS_MIG` 均为 `OPEN`；
-- `BIS_APP` 只有 `CREATE SESSION` 系统权限，对象权限为 DML；
-- `BIS_APP` 能 `SELECT` / `INSERT` / `UPDATE` / `DELETE`，但 `CREATE TABLE`（`-5515`）、`DROP TABLE`（`-5535`）、`ALTER TABLE`（`-5550`）、`TRUNCATE`（`-5564`）均被拒绝；
+- `BIS_APP` 只有 `CREATE SESSION` 系统权限，对象权限符合最小权限矩阵（审计表 `SELECT` / `INSERT`，版本记录表仅 `SELECT`，其余表完整 DML）；
+- `BIS_APP` 对审计表的 `UPDATE`（`-5503`）、`DELETE`（`-5502`）与对版本记录表的 `INSERT` / `UPDATE` / `DELETE` 均被拒绝；对普通表能 `SELECT` / `INSERT` / `UPDATE` / `DELETE`，但 `CREATE TABLE`（`-5515`）、`DROP TABLE`（`-5535`）、`ALTER TABLE`（`-5550`）、`TRUNCATE`（`-5564`）均被拒绝；
 - `BIS_MIG` 可在模式 `BIS` 内建表、建索引、建序列、`COMMENT ON`、`ALTER TABLE`。
 
 ## 7. 常见问题

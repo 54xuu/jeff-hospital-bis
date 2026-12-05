@@ -83,7 +83,7 @@
   - 验收：`./mvnw -q test` 通过；`.tmp/verify/g2-hospital.sh` 断言医院管理员改名与删除为 403、有下级的医院删除为 409、已删除医院下新建科室被拒。
   - 提交：`fix: 收紧医院管理边界并校验医院有效性`
   - 依赖：G1
-- [ ] G3 审计表最小权限
+- [x] G3 审计表最小权限
   - 开发：`DatabaseMigrator.grantDml` 与 `00_init_schema.sql` 改为权限矩阵：`SYS_AUDIT_LOG` 仅 SELECT、INSERT，`BIS_SCHEMA_VERSION` 仅 SELECT，其余表全 DML；初始化脚本幂等回收已多授的权限。
   - 验收：`.tmp/verify/g3-privilege.sh` 断言应用账号改删审计表被拒、插入成功；`cd deploy && ./init-db.sh` 重复执行通过。
   - 提交：`fix: 应用账号对审计表与版本表改为最小权限`

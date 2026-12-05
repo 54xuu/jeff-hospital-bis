@@ -20,6 +20,7 @@
 --   ACTION=CREATED  对象新建成功
 --   ACTION=EXISTS   对象已存在，已跳过
 --   ACTION=GRANTED  已完成授权同步，COUNT= 为本次授权对象数
+--   ACTION=REVOKED  已回收应用账号在受限表上多出的权限
 -- ============================================================================
 
 SET LINESHOW OFF;
@@ -96,22 +97,49 @@ END;
 /
 
 -- ----------------------------------------------------------------------------
--- 5) 授权同步：把业务模式下已有对象的 DML 权限授予应用账号
---    表：SELECT / INSERT / UPDATE / DELETE
+-- 5) 授权同步：按最小权限矩阵把业务模式下对象的权限授予应用账号
+--    表：默认 SELECT / INSERT / UPDATE / DELETE
+--        SYS_AUDIT_LOG     只追加（SELECT / INSERT）：应用账号不能修改或删除审计记录
+--        BIS_SCHEMA_VERSION 只读（SELECT）：版本记录只由迁移账号写入
 --    视图：SELECT
 --    序列：SELECT
---    重复执行只会重新授予，不会撤销或改动任何数据。
+--    幂等：重复执行只重新授予；应用账号在受限表上多出的权限会被回收。
+--    本块的权限矩阵与 backend 的 DatabaseMigrator.grantDml 保持一致，修改时两处同步。
 --    迁移账号新建对象后，重新执行本脚本即可补齐应用账号权限。
 -- ----------------------------------------------------------------------------
 DECLARE
-  v_sql VARCHAR(4000);
-  v_cnt INT := 0;
+  v_sql  VARCHAR(4000);
+  v_priv VARCHAR(100);
+  v_cnt  INT := 0;
 BEGIN
   FOR r IN (SELECT TABLE_NAME FROM DBA_TABLES WHERE OWNER = '&BIS_DB_SCHEMA') LOOP
-    v_sql := 'GRANT SELECT, INSERT, UPDATE, DELETE ON "&BIS_DB_SCHEMA"."'
+    IF r.TABLE_NAME = 'SYS_AUDIT_LOG' THEN
+      v_priv := 'SELECT, INSERT';
+    ELSIF r.TABLE_NAME = 'BIS_SCHEMA_VERSION' THEN
+      v_priv := 'SELECT';
+    ELSE
+      v_priv := 'SELECT, INSERT, UPDATE, DELETE';
+    END IF;
+    v_sql := 'GRANT ' || v_priv || ' ON "&BIS_DB_SCHEMA"."'
              || r.TABLE_NAME || '" TO "&BIS_APP_USER"';
     EXECUTE IMMEDIATE v_sql;
     v_cnt := v_cnt + 1;
+  END LOOP;
+
+  -- Revoke privileges beyond the matrix on restricted tables (granted by old scripts).
+  -- Keep this comment ASCII: disql cannot parse non-ASCII text inside a PL/SQL block.
+  FOR r IN (SELECT p.TABLE_NAME, p.PRIVILEGE
+              FROM DBA_TAB_PRIVS p
+             WHERE p.GRANTEE = '&BIS_APP_USER'
+               AND p.OWNER = '&BIS_DB_SCHEMA'
+               AND ((p.TABLE_NAME = 'SYS_AUDIT_LOG'
+                     AND p.PRIVILEGE NOT IN ('SELECT', 'INSERT'))
+                 OR (p.TABLE_NAME = 'BIS_SCHEMA_VERSION'
+                     AND p.PRIVILEGE <> 'SELECT'))) LOOP
+    v_sql := 'REVOKE ' || r.PRIVILEGE || ' ON "&BIS_DB_SCHEMA"."'
+             || r.TABLE_NAME || '" FROM "&BIS_APP_USER"';
+    EXECUTE IMMEDIATE v_sql;
+    DBMS_OUTPUT.PUT_LINE('ACTION=REVOKED OBJECT=TABLE:' || r.TABLE_NAME || ' PRIVILEGE=' || r.PRIVILEGE);
   END LOOP;
 
   FOR r IN (SELECT VIEW_NAME FROM DBA_VIEWS WHERE OWNER = '&BIS_DB_SCHEMA') LOOP

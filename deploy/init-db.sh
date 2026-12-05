@@ -4,7 +4,8 @@
 #
 # 用 SYSDBA 建业务模式与两个业务账号：
 #   - 迁移账号（默认 BIS_MIG）：可 DDL，并作为业务模式的属主
-#   - 应用运行账号（默认 BIS_APP）：仅 DML
+#   - 应用运行账号（默认 BIS_APP）：仅 DML，且按最小权限矩阵授权
+#     （审计表只增不改、版本记录表只读，其余表 SELECT / INSERT / UPDATE / DELETE）
 #
 # 特性：
 #   - 口令全部来自环境变量 / deploy/.env，不写入 SQL 文件，不打印到日志
@@ -124,7 +125,7 @@ run_disql_as_user() {
 # 把 ACTION= 输出翻译成中文提示
 # ---------------------------------------------------------------------------
 report_actions() {
-  local out="$1" token action object count
+  local out="$1" token action object count privilege
   local saw_schema_exists=0
   # disql 从 stdin 读取时，DBMS_OUTPUT 可能与行号回显混在同一行，
   # 因此用 grep -o 提取 ACTION 片段，而不是要求整行以 ACTION= 开头
@@ -134,12 +135,16 @@ report_actions() {
     action="${action%% *}"
     object=""
     count=""
+    privilege=""
     if [[ "$token" == *" OBJECT="* ]]; then
       object="${token#* OBJECT=}"
       object="${object%% *}"
     fi
     if [[ "$token" == *" COUNT="* ]]; then
       count="${token##* COUNT=}"
+    fi
+    if [[ "$token" == *" PRIVILEGE="* ]]; then
+      privilege="${token##* PRIVILEGE=}"
     fi
 
     case "$action" in
@@ -163,10 +168,13 @@ report_actions() {
         esac
         ;;
       GRANTED)
-        info "已同步授权：业务模式 ${object#SCHEMA:} 下 $count 个对象的权限已授予应用账号"
+        info "已同步授权：业务模式 ${object#SCHEMA:} 下 $count 个对象的权限已按最小权限矩阵授予应用账号"
+        ;;
+      REVOKED)
+        info "已回收应用账号在 ${object#TABLE:} 上的多余权限 $privilege"
         ;;
     esac
-  done < <(grep -oE 'ACTION=[A-Z]+( OBJECT=[A-Z]+:[^[:space:]]+)?( COUNT=[0-9]+)?' "$out" || true)
+  done < <(grep -oE 'ACTION=[A-Z]+( OBJECT=[A-Z]+:[^[:space:]]+)?( PRIVILEGE=[A-Z]+)?( COUNT=[0-9]+)?' "$out" || true)
 
   if [[ "$saw_schema_exists" -eq 1 ]]; then
     warn "业务模式在本次运行前已存在，脚本不会变更其属主。"
