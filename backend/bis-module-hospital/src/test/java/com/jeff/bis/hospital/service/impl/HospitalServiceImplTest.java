@@ -14,9 +14,13 @@ import com.jeff.bis.hospital.vo.HospitalPageQuery;
 import com.jeff.bis.hospital.vo.HospitalSaveRequest;
 import com.jeff.bis.hospital.vo.HospitalVO;
 import com.jeff.bis.system.security.CurrentUserService;
+import com.jeff.bis.system.service.HospitalInfoProvider;
+import com.jeff.bis.system.spi.HospitalReferenceChecker;
 import com.jeff.bis.system.security.LoginUser;
 import com.jeff.bis.system.service.impl.UserHospitalServiceImpl;
+import org.springframework.beans.factory.ObjectProvider;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,11 +30,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,14 +56,22 @@ class HospitalServiceImplTest {
     @Mock
     private CurrentUserService currentUserService;
 
+    @Mock
+    private ObjectProvider<HospitalInfoProvider> hospitalInfoProvider;
+
+    @Mock
+    private ObjectProvider<HospitalReferenceChecker> referenceCheckers;
+
     private HospitalServiceImpl hospitalService;
 
     @BeforeEach
     void setUp() {
         // Lambda 条件需要实体表信息缓存，纯单元测试下手动初始化
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""), HospitalDO.class);
+        // 默认没有业务模块登记引用检查
+        lenient().when(referenceCheckers.orderedStream()).thenReturn(Stream.of());
         hospitalService = new HospitalServiceImpl(hospitalMapper, currentUserService,
-                new UserHospitalServiceImpl(currentUserService));
+                new UserHospitalServiceImpl(currentUserService, hospitalInfoProvider), referenceCheckers);
     }
 
     @Test
@@ -163,6 +177,70 @@ class HospitalServiceImplTest {
                     assertThat(((BizException) ex).getHttpStatus()).isEqualTo(ErrorCode.CONFLICT.getHttpStatus());
                     assertThat(ex.getMessage()).contains("医院编码已存在");
                 });
+    }
+
+    @Test
+    void boundUserCannotUpdateOrDisableHospital() {
+        loginAs(List.of("hospital:save"), List.of(HOSPITAL_A));
+        when(hospitalMapper.selectById(HOSPITAL_A)).thenReturn(hospital(HOSPITAL_A));
+
+        assertForbidden(() -> hospitalService.update(HOSPITAL_A, saveRequest()));
+        assertForbidden(() -> hospitalService.updateStatus(HOSPITAL_A, 0));
+        verify(hospitalMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void superAdminCanUpdateHospital() {
+        loginAs(List.of("*:*:*"), List.of());
+        when(hospitalMapper.selectById(HOSPITAL_A)).thenReturn(hospital(HOSPITAL_A));
+        when(hospitalMapper.selectCount(any())).thenReturn(0L);
+
+        HospitalVO updated = hospitalService.update(HOSPITAL_A, saveRequest());
+
+        assertThat(updated.id()).isEqualTo(HOSPITAL_A);
+        verify(hospitalMapper).update(any(), any());
+    }
+
+    @Test
+    void deletingHospitalWithBusinessDataIsRejected() {
+        loginAs(List.of("*:*:*"), List.of());
+        when(hospitalMapper.selectById(HOSPITAL_A)).thenReturn(hospital(HOSPITAL_A));
+        HospitalReferenceChecker deptChecker = checker("科室", 3);
+        HospitalReferenceChecker patientChecker = checker("患者", 0);
+        HospitalReferenceChecker userChecker = checker("授权用户", 2);
+        when(referenceCheckers.orderedStream()).thenReturn(Stream.of(deptChecker, patientChecker, userChecker));
+
+        assertThatThrownBy(() -> hospitalService.delete(HOSPITAL_A))
+                .isInstanceOf(BizException.class)
+                .satisfies(ex -> {
+                    assertThat(((BizException) ex).getHttpStatus()).isEqualTo(ErrorCode.CONFLICT.getHttpStatus());
+                    assertThat(ex.getMessage()).contains("科室 3 条").contains("授权用户 2 条").doesNotContain("患者");
+                });
+        verify(hospitalMapper, never()).deleteById(any(Long.class));
+    }
+
+    @Test
+    void superAdminCanDeleteHospitalWithoutBusinessData() {
+        loginAs(List.of("*:*:*"), List.of());
+        when(hospitalMapper.selectById(HOSPITAL_B)).thenReturn(hospital(HOSPITAL_B));
+
+        hospitalService.delete(HOSPITAL_B);
+
+        verify(hospitalMapper).deleteById(HOSPITAL_B);
+    }
+
+    private HospitalReferenceChecker checker(String name, long count) {
+        HospitalReferenceChecker checker = mock(HospitalReferenceChecker.class);
+        lenient().when(checker.referenceName()).thenReturn(name);
+        lenient().when(checker.countReferences(any())).thenReturn(count);
+        return checker;
+    }
+
+    private static void assertForbidden(ThrowingCallable callable) {
+        assertThatThrownBy(callable)
+                .isInstanceOf(BizException.class)
+                .satisfies(ex -> assertThat(((BizException) ex).getHttpStatus())
+                        .isEqualTo(ErrorCode.FORBIDDEN.getHttpStatus()));
     }
 
     private void loginAs(List<String> permissions, List<Long> hospitalIds) {

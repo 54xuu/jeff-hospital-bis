@@ -127,6 +127,7 @@ public class SysUserServiceImpl implements SysUserService {
         List<SysRoleDO> roles = resolveRoles(request.roleCodes());
         List<Long> hospitalIds = normalizeHospitalIds(request.hospitalIds());
         grantGuard.assertHospitalsGrantable(hospitalIds);
+        assertHospitalsExist(hospitalIds);
         LocalDateTime now = LocalDateTime.now();
         String operator = currentUsername();
         SysUserDO entity = new SysUserDO();
@@ -159,6 +160,7 @@ public class SysUserServiceImpl implements SysUserService {
         List<SysRoleDO> roles = resolveRoles(request.roleCodes());
         List<Long> hospitalIds = normalizeHospitalIds(request.hospitalIds());
         grantGuard.assertHospitalsGrantable(hospitalIds);
+        assertHospitalsExist(hospitalIds);
         Integer nextStatus = request.status() == null ? existing.getStatus() : request.status();
         if (STATUS_DISABLED == nextStatus && id.equals(currentUserId())) {
             throw new BizException("不能停用当前登录账号");
@@ -316,6 +318,13 @@ public class SysUserServiceImpl implements SysUserService {
                 .distinct()
                 .sorted()
                 .toList();
+    }
+
+    /**
+     * 授权医院必须存在且未删除，避免把用户绑定到无效医院后其医院范围形同虚设。
+     */
+    private void assertHospitalsExist(List<Long> hospitalIds) {
+        hospitalIds.forEach(userHospitalService::assertHospitalAccess);
     }
 
     private void bindRoles(Long userId, List<SysRoleDO> roles) {

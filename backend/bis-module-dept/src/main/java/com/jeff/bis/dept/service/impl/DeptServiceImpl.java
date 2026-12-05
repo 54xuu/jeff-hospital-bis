@@ -28,7 +28,7 @@ import java.util.Set;
 /**
  * 科室管理实现。
  *
- * <p>医院数据范围：指定 {@code hospitalId} 时校验访问权；按 ID 的编辑、启停与删除先校验所属医院访问权。
+ * <p>医院数据范围：指定 {@code hospitalId} 时校验访问权；写入类操作要求所属医院存在、未删除且处于启用状态。
  * 上级科室引用在写入前做存在性、同院与防环校验。
  */
 @Service
@@ -80,7 +80,7 @@ public class DeptServiceImpl implements DeptService {
     @Transactional
     public DeptVO create(DeptSaveRequest request) {
         Long hospitalId = request.hospitalId();
-        userHospitalService.assertHospitalAccess(hospitalId);
+        userHospitalService.requireActiveHospital(hospitalId);
         String code = request.code().trim();
         ensureCodeAvailable(hospitalId, code, null);
         assertParentValid(hospitalId, null, request.parentId());
@@ -109,7 +109,7 @@ public class DeptServiceImpl implements DeptService {
     @Transactional
     public DeptVO update(Long id, DeptSaveRequest request) {
         DeptDO existing = requireDept(id);
-        userHospitalService.assertHospitalAccess(existing.getHospitalId());
+        userHospitalService.requireActiveHospital(existing.getHospitalId());
         if (!existing.getHospitalId().equals(request.hospitalId())) {
             throw new BizException(ErrorCode.CONFLICT, "科室所属医院创建后不可修改");
         }
@@ -135,7 +135,7 @@ public class DeptServiceImpl implements DeptService {
     @Transactional
     public void updateStatus(Long id, Integer status) {
         DeptDO existing = requireDept(id);
-        userHospitalService.assertHospitalAccess(existing.getHospitalId());
+        userHospitalService.requireActiveHospital(existing.getHospitalId());
         deptMapper.update(null, new LambdaUpdateWrapper<DeptDO>()
                 .eq(DeptDO::getId, id)
                 .set(DeptDO::getStatus, status)
@@ -147,7 +147,7 @@ public class DeptServiceImpl implements DeptService {
     @Transactional
     public void delete(Long id) {
         DeptDO existing = requireDept(id);
-        userHospitalService.assertHospitalAccess(existing.getHospitalId());
+        userHospitalService.requireActiveHospital(existing.getHospitalId());
         deptMapper.deleteById(id);
     }
 

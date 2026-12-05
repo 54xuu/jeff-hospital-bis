@@ -28,7 +28,7 @@ import java.util.List;
 /**
  * 患者管理实现。
  *
- * <p>医院数据范围：指定 {@code hospitalId} 时校验访问权；按 ID 的详情、编辑与删除先校验所属医院访问权。
+ * <p>医院数据范围：指定 {@code hospitalId} 时校验访问权；详情读取校验所属医院访问权，写入类操作要求所属医院启用。
  * 列表中的证件号、手机号、地址脱敏；详情返回完整值（由 Controller 的 {@code patient:detail} 权限码把关）；
  * 新增 / 编辑的响应同样按是否持有 {@code patient:detail} 决定返回完整值还是脱敏值。
  * 查看、修改、删除通过 {@link BisAudit} 写入审计，切面只记录操作者、动作、对象与结果，不含敏感明文。
@@ -96,7 +96,7 @@ public class PatientServiceImpl implements PatientService {
     @Transactional
     public PatientVO create(PatientSaveRequest request) {
         Long hospitalId = request.hospitalId();
-        userHospitalService.assertHospitalAccess(hospitalId);
+        userHospitalService.requireActiveHospital(hospitalId);
         String patientNo = request.patientNo().trim();
         String idNo = trimToNull(request.idNo());
         ensurePatientNoAvailable(hospitalId, patientNo, null);
@@ -130,7 +130,7 @@ public class PatientServiceImpl implements PatientService {
     @Transactional
     public PatientVO update(Long id, PatientSaveRequest request) {
         PatientDO existing = requirePatient(id);
-        userHospitalService.assertHospitalAccess(existing.getHospitalId());
+        userHospitalService.requireActiveHospital(existing.getHospitalId());
         if (!existing.getHospitalId().equals(request.hospitalId())) {
             throw new BizException(ErrorCode.CONFLICT, "患者所属医院创建后不可修改");
         }
@@ -161,7 +161,7 @@ public class PatientServiceImpl implements PatientService {
     @Transactional
     public void delete(Long id) {
         PatientDO existing = requirePatient(id);
-        userHospitalService.assertHospitalAccess(existing.getHospitalId());
+        userHospitalService.requireActiveHospital(existing.getHospitalId());
         patientMapper.deleteById(id);
     }
 

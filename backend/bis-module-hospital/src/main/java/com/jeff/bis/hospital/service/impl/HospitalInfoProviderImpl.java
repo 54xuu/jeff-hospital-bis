@@ -37,7 +37,8 @@ public class HospitalInfoProviderImpl implements HospitalInfoProvider {
         return hospitalMapper.selectList(new LambdaQueryWrapper<HospitalDO>()
                         .in(HospitalDO::getId, ids))
                 .stream()
-                .map(hospital -> new HospitalBrief(hospital.getId(), hospital.getCode(), hospital.getName()))
+                .map(hospital -> new HospitalBrief(hospital.getId(), hospital.getCode(), hospital.getName(),
+                        hospital.getStatus()))
                 .toList();
     }
 }

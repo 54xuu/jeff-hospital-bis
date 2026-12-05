@@ -78,7 +78,7 @@
   - 验收：`cd backend && ./mvnw -q test -pl bis-module-system -am` 通过且新增 6 条提权用例；`.tmp/verify/g1-escalation.sh` 中非超管的提权请求全部返回 403。
   - 提交：`fix: 增加用户与角色管理的授权上限守卫`
   - 依赖：无
-- [ ] G2 医院管理边界
+- [x] G2 医院管理边界
   - 开发：`HospitalServiceImpl` 增删改仅超管可执行；删除前经 `system.spi.HospitalReferenceChecker`（科室、患者及后续模块实现）统计引用，有引用返回 409。`UserHospitalService` 增加 `requireActiveHospital`，`assertHospitalAccess` 同时校验医院存在且未删除，写入类操作还要求医院启用。
   - 验收：`./mvnw -q test` 通过；`.tmp/verify/g2-hospital.sh` 断言医院管理员改名与删除为 403、有下级的医院删除为 409、已删除医院下新建科室被拒。
   - 提交：`fix: 收紧医院管理边界并校验医院有效性`

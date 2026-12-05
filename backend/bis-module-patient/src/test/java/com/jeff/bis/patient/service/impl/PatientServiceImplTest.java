@@ -10,8 +10,11 @@ import com.jeff.bis.patient.vo.PatientPageQuery;
 import com.jeff.bis.patient.vo.PatientSaveRequest;
 import com.jeff.bis.patient.vo.PatientVO;
 import com.jeff.bis.system.security.CurrentUserService;
+import com.jeff.bis.system.service.HospitalInfoProvider;
+import com.jeff.bis.system.vo.HospitalBrief;
 import com.jeff.bis.system.security.LoginUser;
 import com.jeff.bis.system.service.impl.UserHospitalServiceImpl;
+import org.springframework.beans.factory.ObjectProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +27,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -49,12 +53,24 @@ class PatientServiceImplTest {
     @Mock
     private CurrentUserService currentUserService;
 
+    @Mock
+    private ObjectProvider<HospitalInfoProvider> hospitalInfoProvider;
+
+    @Mock
+    private HospitalInfoProvider hospitalInfo;
+
     private PatientServiceImpl patientService;
 
     @BeforeEach
     void setUp() {
+        lenient().when(hospitalInfoProvider.getIfAvailable()).thenReturn(hospitalInfo);
+        // 默认所有医院都存在且启用
+        lenient().when(hospitalInfo.findByIds(any())).thenAnswer(invocation -> {
+            java.util.Collection<Long> ids = invocation.getArgument(0);
+            return ids.stream().map(id -> new HospitalBrief(id, "H" + id, "医院" + id, 1)).toList();
+        });
         patientService = new PatientServiceImpl(patientMapper, currentUserService,
-                new UserHospitalServiceImpl(currentUserService));
+                new UserHospitalServiceImpl(currentUserService, hospitalInfoProvider));
     }
 
     @Test
@@ -175,6 +191,32 @@ class PatientServiceImplTest {
         assertThat(created.idNo()).isEqualTo(ID_NO);
         assertThat(created.phone()).isEqualTo(PHONE);
         assertThat(created.address()).isEqualTo(ADDRESS);
+    }
+
+    @Test
+    void creatingInDisabledHospitalIsRejected() {
+        loginAs(List.of("patient:save"), List.of(HOSPITAL_A));
+        doReturn(List.of(new HospitalBrief(HOSPITAL_A, "H", "医院A", 0))).when(hospitalInfo).findByIds(any());
+
+        assertThatThrownBy(() -> patientService.create(saveRequest(HOSPITAL_A)))
+                .isInstanceOf(BizException.class)
+                .satisfies(ex -> {
+                    assertThat(((BizException) ex).getHttpStatus()).isEqualTo(ErrorCode.CONFLICT.getHttpStatus());
+                    assertThat(ex.getMessage()).contains("医院已停用");
+                });
+        verify(patientMapper, never()).insert(any(PatientDO.class));
+    }
+
+    @Test
+    void creatingInDeletedHospitalIsRejected() {
+        loginAs(List.of("*:*:*"), List.of());
+        doReturn(List.of()).when(hospitalInfo).findByIds(any());
+
+        assertThatThrownBy(() -> patientService.create(saveRequest(HOSPITAL_B)))
+                .isInstanceOf(BizException.class)
+                .satisfies(ex -> assertThat(((BizException) ex).getHttpStatus())
+                        .isEqualTo(ErrorCode.NOT_FOUND.getHttpStatus()));
+        verify(patientMapper, never()).insert(any(PatientDO.class));
     }
 
     private void loginAs(List<String> permissions, List<Long> hospitalIds) {

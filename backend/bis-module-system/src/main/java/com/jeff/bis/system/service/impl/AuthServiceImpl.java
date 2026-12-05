@@ -164,12 +164,12 @@ public class AuthServiceImpl implements AuthService {
         }
         HospitalInfoProvider provider = hospitalInfoProvider.getIfAvailable();
         if (provider == null) {
-            return hospitalIds.stream().map(id -> new HospitalBrief(id, null, null)).toList();
+            return hospitalIds.stream().map(id -> new HospitalBrief(id, null, null, null)).toList();
         }
         Map<Long, HospitalBrief> found = new LinkedHashMap<>();
         provider.findByIds(hospitalIds).forEach(brief -> found.put(brief.id(), brief));
         return hospitalIds.stream()
-                .map(id -> found.getOrDefault(id, new HospitalBrief(id, null, null)))
+                .map(id -> found.getOrDefault(id, new HospitalBrief(id, null, null, null)))
                 .toList();
     }
 }

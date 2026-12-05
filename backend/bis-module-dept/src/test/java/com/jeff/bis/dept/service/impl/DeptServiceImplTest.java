@@ -8,8 +8,11 @@ import com.jeff.bis.dept.vo.DeptVO;
 import com.jeff.bis.framework.common.BizException;
 import com.jeff.bis.framework.common.ErrorCode;
 import com.jeff.bis.system.security.CurrentUserService;
+import com.jeff.bis.system.service.HospitalInfoProvider;
+import com.jeff.bis.system.vo.HospitalBrief;
 import com.jeff.bis.system.security.LoginUser;
 import com.jeff.bis.system.service.impl.UserHospitalServiceImpl;
+import org.springframework.beans.factory.ObjectProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +24,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -44,12 +48,24 @@ class DeptServiceImplTest {
     @Mock
     private CurrentUserService currentUserService;
 
+    @Mock
+    private ObjectProvider<HospitalInfoProvider> hospitalInfoProvider;
+
+    @Mock
+    private HospitalInfoProvider hospitalInfo;
+
     private DeptServiceImpl deptService;
 
     @BeforeEach
     void setUp() {
+        lenient().when(hospitalInfoProvider.getIfAvailable()).thenReturn(hospitalInfo);
+        // 默认所有医院都存在且启用
+        lenient().when(hospitalInfo.findByIds(any())).thenAnswer(invocation -> {
+            java.util.Collection<Long> ids = invocation.getArgument(0);
+            return ids.stream().map(id -> new HospitalBrief(id, "H" + id, "医院" + id, 1)).toList();
+        });
         deptService = new DeptServiceImpl(deptMapper, currentUserService,
-                new UserHospitalServiceImpl(currentUserService));
+                new UserHospitalServiceImpl(currentUserService, hospitalInfoProvider));
     }
 
     @Test
@@ -187,6 +203,43 @@ class DeptServiceImplTest {
                 .satisfies(ex -> assertThat(((BizException) ex).getHttpStatus())
                         .isEqualTo(ErrorCode.FORBIDDEN.getHttpStatus()));
         verify(deptMapper, never()).deleteById(any(Long.class));
+    }
+
+    @Test
+    void creatingInDisabledHospitalIsRejected() {
+        loginAs(List.of("dept:save"), List.of(HOSPITAL_A));
+        doReturn(List.of(new HospitalBrief(HOSPITAL_A, "H", "医院A", 0))).when(hospitalInfo).findByIds(any());
+
+        assertThatThrownBy(() -> deptService.create(saveRequest(HOSPITAL_A, null)))
+                .isInstanceOf(BizException.class)
+                .satisfies(ex -> {
+                    assertThat(((BizException) ex).getHttpStatus()).isEqualTo(ErrorCode.CONFLICT.getHttpStatus());
+                    assertThat(ex.getMessage()).contains("医院已停用");
+                });
+        verify(deptMapper, never()).insert(any(DeptDO.class));
+    }
+
+    @Test
+    void creatingInDeletedHospitalIsRejected() {
+        loginAs(List.of("*:*:*"), List.of());
+        doReturn(List.of()).when(hospitalInfo).findByIds(any());
+
+        assertThatThrownBy(() -> deptService.create(saveRequest(HOSPITAL_B, null)))
+                .isInstanceOf(BizException.class)
+                .satisfies(ex -> assertThat(((BizException) ex).getHttpStatus())
+                        .isEqualTo(ErrorCode.NOT_FOUND.getHttpStatus()));
+        verify(deptMapper, never()).insert(any(DeptDO.class));
+    }
+
+    @Test
+    void readingDisabledHospitalIsAllowed() {
+        loginAs(List.of("dept:list"), List.of(HOSPITAL_A));
+        doReturn(List.of(new HospitalBrief(HOSPITAL_A, "H", "医院A", 0))).when(hospitalInfo).findByIds(any());
+        DeptTreeQuery query = new DeptTreeQuery();
+        query.setHospitalId(HOSPITAL_A);
+        when(deptMapper.selectList(any())).thenReturn(List.of());
+
+        assertThat(deptService.tree(query)).isEmpty();
     }
 
     private void loginAs(List<String> permissions, List<Long> hospitalIds) {

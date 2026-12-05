@@ -14,19 +14,23 @@ import com.jeff.bis.hospital.vo.HospitalSaveRequest;
 import com.jeff.bis.hospital.vo.HospitalVO;
 import com.jeff.bis.system.security.CurrentUserService;
 import com.jeff.bis.system.service.UserHospitalService;
+import com.jeff.bis.system.spi.HospitalReferenceChecker;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
  * 医院管理实现。
  *
- * <p>医院数据范围：列表与下拉按当前用户授权医院过滤；按 ID 的编辑、启停与删除先校验医院访问权；
- * 新增医院属于顶层维度操作，仅超级管理员可执行。
+ * <p>医院是全系统顶层维度：新增、编辑、启停、删除仅超级管理员可执行；列表与下拉按当前用户授权医院过滤。
+ * 删除前通过 {@link HospitalReferenceChecker} 汇总各业务模块在该医院下的数据，仍有引用时拒绝删除。
  */
 @Service
 public class HospitalServiceImpl implements HospitalService {
@@ -36,13 +40,16 @@ public class HospitalServiceImpl implements HospitalService {
     private final HospitalMapper hospitalMapper;
     private final CurrentUserService currentUserService;
     private final UserHospitalService userHospitalService;
+    private final ObjectProvider<HospitalReferenceChecker> referenceCheckers;
 
     public HospitalServiceImpl(HospitalMapper hospitalMapper,
                                CurrentUserService currentUserService,
-                               UserHospitalService userHospitalService) {
+                               UserHospitalService userHospitalService,
+                               ObjectProvider<HospitalReferenceChecker> referenceCheckers) {
         this.hospitalMapper = hospitalMapper;
         this.currentUserService = currentUserService;
         this.userHospitalService = userHospitalService;
+        this.referenceCheckers = referenceCheckers;
     }
 
     @Override
@@ -87,9 +94,7 @@ public class HospitalServiceImpl implements HospitalService {
     @Override
     @Transactional
     public HospitalVO create(HospitalSaveRequest request) {
-        if (!userHospitalService.isSuperAdmin()) {
-            throw new BizException(ErrorCode.FORBIDDEN, "仅超级管理员可新增医院");
-        }
+        requireSuperAdmin("仅超级管理员可新增医院");
         String code = request.code().trim();
         ensureCodeAvailable(code, null);
         LocalDateTime now = LocalDateTime.now();
@@ -118,7 +123,7 @@ public class HospitalServiceImpl implements HospitalService {
     @Transactional
     public HospitalVO update(Long id, HospitalSaveRequest request) {
         HospitalDO existing = requireHospital(id);
-        userHospitalService.assertHospitalAccess(id);
+        requireSuperAdmin("仅超级管理员可修改医院");
         String code = request.code().trim();
         ensureCodeAvailable(code, id);
         hospitalMapper.update(null, new LambdaUpdateWrapper<HospitalDO>()
@@ -142,7 +147,7 @@ public class HospitalServiceImpl implements HospitalService {
     @Transactional
     public void updateStatus(Long id, Integer status) {
         requireHospital(id);
-        userHospitalService.assertHospitalAccess(id);
+        requireSuperAdmin("仅超级管理员可启用或停用医院");
         hospitalMapper.update(null, new LambdaUpdateWrapper<HospitalDO>()
                 .eq(HospitalDO::getId, id)
                 .set(HospitalDO::getStatus, status)
@@ -154,8 +159,35 @@ public class HospitalServiceImpl implements HospitalService {
     @Transactional
     public void delete(Long id) {
         requireHospital(id);
-        userHospitalService.assertHospitalAccess(id);
+        requireSuperAdmin("仅超级管理员可删除医院");
+        List<String> references = referenceSummary(id);
+        if (!references.isEmpty()) {
+            throw new BizException(ErrorCode.CONFLICT,
+                    "医院下仍有业务数据，不能删除：" + String.join("、", references) + "。可改为停用");
+        }
         hospitalMapper.deleteById(id);
+    }
+
+    /**
+     * 汇总各业务模块在该医院下仍未删除的数据，形如「科室 3 条」。
+     */
+    private List<String> referenceSummary(Long hospitalId) {
+        List<String> references = new ArrayList<>();
+        referenceCheckers.orderedStream()
+                .sorted(Comparator.comparing(HospitalReferenceChecker::referenceName))
+                .forEach(checker -> {
+                    long count = checker.countReferences(hospitalId);
+                    if (count > 0) {
+                        references.add(checker.referenceName() + " " + count + " 条");
+                    }
+                });
+        return references;
+    }
+
+    private void requireSuperAdmin(String message) {
+        if (!userHospitalService.isSuperAdmin()) {
+            throw new BizException(ErrorCode.FORBIDDEN, message);
+        }
     }
 
     /**

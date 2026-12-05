@@ -5,6 +5,8 @@ export interface HospitalBrief {
   id: string;
   code: string;
   name: string;
+  /** 状态：1 启用 / 0 停用 */
+  status?: number;
 }
 
 /**
@@ -52,3 +54,10 @@ export const hasPerms = (value: string | Array<string>): boolean => {
     : isIncludeAllChildren(value, permissions);
   return isAuths ? true : false;
 };
+
+/**
+ * 是否超级管理员（持有全权限码 `*:*:*`）。
+ * 只用于隐藏注定会被服务端拒绝的入口，服务端校验才是安全边界。
+ */
+export const isSuperAdmin = (): boolean =>
+  (getUserSnapshot()?.permissions ?? []).includes(allPerms);

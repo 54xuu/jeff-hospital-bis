@@ -32,6 +32,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -113,6 +115,20 @@ class SysUserServiceImplTest {
 
         assertForbidden(() -> service.create(request));
         verifyNoInteractions(userRoleMapper, userHospitalMapper, passwordEncoder);
+    }
+
+    @Test
+    void bindingToMissingHospitalIsRejected() {
+        when(currentUserService.isSuperAdmin()).thenReturn(true);
+        doThrow(new BizException(ErrorCode.NOT_FOUND, "医院不存在或已删除"))
+                .when(userHospitalService).assertHospitalAccess(HOSPITAL_B);
+
+        assertThatThrownBy(() -> service.create(request(null, "nurse1", List.of(), List.of(HOSPITAL_B))))
+                .isInstanceOf(BizException.class)
+                .satisfies(ex -> assertThat(((BizException) ex).getHttpStatus())
+                        .isEqualTo(ErrorCode.NOT_FOUND.getHttpStatus()));
+        verify(userMapper, never()).insert(any(SysUserDO.class));
+        verifyNoInteractions(userHospitalMapper);
     }
 
     @Test

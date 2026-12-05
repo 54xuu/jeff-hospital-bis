@@ -17,15 +17,16 @@ import {
   type HospitalItem
 } from "@/api/modules/hospital";
 import type { EnableStatus } from "@/api/http";
-import { hasPerms } from "@/utils/auth";
+import { hasPerms, isSuperAdmin } from "@/utils/auth";
 import { message } from "@/utils/message";
 
 defineOptions({
   name: "HospitalIndex"
 });
 
-const canSave = hasPerms("hospital:save");
-const canDelete = hasPerms("hospital:delete");
+// 医院是全系统顶层维度，新增、编辑、启停、删除仅超级管理员可执行
+const canSave = isSuperAdmin() && hasPerms("hospital:save");
+const canDelete = isSuperAdmin() && hasPerms("hospital:delete");
 
 const columns: Array<BisTableColumn> = [
   { prop: "code", label: "医院编码", width: 120 },
