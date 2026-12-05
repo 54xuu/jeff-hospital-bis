@@ -17,6 +17,7 @@ import com.jeff.bis.system.mapper.SysUserHospitalMapper;
 import com.jeff.bis.system.mapper.SysUserMapper;
 import com.jeff.bis.system.mapper.SysUserRoleMapper;
 import com.jeff.bis.system.security.CurrentUserService;
+import com.jeff.bis.system.security.GrantGuard;
 import com.jeff.bis.system.service.AuditLogService;
 import com.jeff.bis.system.service.LoginLockService;
 import com.jeff.bis.system.service.SysUserService;
@@ -58,6 +59,7 @@ public class SysUserServiceImpl implements SysUserService {
     private final UserHospitalService userHospitalService;
     private final AuditLogService auditLogService;
     private final LoginLockService loginLockService;
+    private final GrantGuard grantGuard;
 
     public SysUserServiceImpl(SysUserMapper userMapper,
                               SysRoleMapper roleMapper,
@@ -67,7 +69,8 @@ public class SysUserServiceImpl implements SysUserService {
                               CurrentUserService currentUserService,
                               UserHospitalService userHospitalService,
                               AuditLogService auditLogService,
-                              LoginLockService loginLockService) {
+                              LoginLockService loginLockService,
+                              GrantGuard grantGuard) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
@@ -77,6 +80,7 @@ public class SysUserServiceImpl implements SysUserService {
         this.userHospitalService = userHospitalService;
         this.auditLogService = auditLogService;
         this.loginLockService = loginLockService;
+        this.grantGuard = grantGuard;
     }
 
     @Override
@@ -119,8 +123,10 @@ public class SysUserServiceImpl implements SysUserService {
         String username = request.username().trim();
         requirePassword(request.password());
         ensureUsernameAvailable(username, null);
+        grantGuard.assertRolesGrantable(request.roleCodes());
         List<SysRoleDO> roles = resolveRoles(request.roleCodes());
         List<Long> hospitalIds = normalizeHospitalIds(request.hospitalIds());
+        grantGuard.assertHospitalsGrantable(hospitalIds);
         LocalDateTime now = LocalDateTime.now();
         String operator = currentUsername();
         SysUserDO entity = new SysUserDO();
@@ -146,16 +152,23 @@ public class SysUserServiceImpl implements SysUserService {
     @Transactional
     public SysUserVO update(Long id, SysUserSaveRequest request) {
         SysUserDO existing = requireUser(id);
+        grantGuard.assertUserManageable(id);
         String username = request.username().trim();
         ensureUsernameAvailable(username, id);
+        grantGuard.assertRolesGrantable(request.roleCodes());
         List<SysRoleDO> roles = resolveRoles(request.roleCodes());
         List<Long> hospitalIds = normalizeHospitalIds(request.hospitalIds());
+        grantGuard.assertHospitalsGrantable(hospitalIds);
+        Integer nextStatus = request.status() == null ? existing.getStatus() : request.status();
+        if (STATUS_DISABLED == nextStatus && id.equals(currentUserId())) {
+            throw new BizException("不能停用当前登录账号");
+        }
         LambdaUpdateWrapper<SysUserDO> wrapper = new LambdaUpdateWrapper<SysUserDO>()
                 .eq(SysUserDO::getId, id)
                 .set(SysUserDO::getUsername, username)
                 .set(SysUserDO::getDisplayName, request.displayName().trim())
                 .set(SysUserDO::getPhone, trimToNull(request.phone()))
-                .set(SysUserDO::getStatus, request.status() == null ? existing.getStatus() : request.status())
+                .set(SysUserDO::getStatus, nextStatus)
                 .set(SysUserDO::getRemark, trimToNull(request.remark()))
                 .set(SysUserDO::getUpdateBy, currentUsername())
                 .set(SysUserDO::getUpdateTime, LocalDateTime.now());
@@ -180,6 +193,7 @@ public class SysUserServiceImpl implements SysUserService {
     @Transactional
     public void delete(Long id) {
         requireUser(id);
+        grantGuard.assertUserManageable(id);
         if (id.equals(currentUserId())) {
             throw new BizException("不能删除当前登录账号");
         }
@@ -193,6 +207,7 @@ public class SysUserServiceImpl implements SysUserService {
     @Transactional
     public void updateStatus(Long id, Integer status) {
         requireUser(id);
+        grantGuard.assertUserManageable(id);
         if (STATUS_DISABLED == status && id.equals(currentUserId())) {
             throw new BizException("不能停用当前登录账号");
         }
@@ -208,6 +223,7 @@ public class SysUserServiceImpl implements SysUserService {
     @Transactional
     public void resetPassword(Long id, String password) {
         SysUserDO existing = requireUser(id);
+        grantGuard.assertUserManageable(id);
         requirePassword(password);
         userMapper.update(null, new LambdaUpdateWrapper<SysUserDO>()
                 .eq(SysUserDO::getId, id)

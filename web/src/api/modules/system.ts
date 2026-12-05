@@ -66,6 +66,32 @@ export interface SystemPermissionItem {
   remark?: string;
 }
 
+/** 当前用户可授予的角色 */
+export interface GrantableRole {
+  /** 雪花 ID */
+  id: string;
+  code: string;
+  name: string;
+}
+
+/** 当前用户可授予的权限码 */
+export interface GrantablePermission {
+  code: string;
+  name: string;
+  /** 所属模块 */
+  module?: string;
+}
+
+/**
+ * 当前用户的授权上限（登录即可访问）。
+ * 非超级管理员只会收到不超过自身权限的部分，不含内置超级管理员角色与 `*:*:*`。
+ */
+export interface Grantable {
+  superAdmin: boolean;
+  roles: Array<GrantableRole>;
+  permissions: Array<GrantablePermission>;
+}
+
 /** 审计日志（只读，后端不提供修改与删除） */
 export interface AuditLogItem {
   /** 雪花 ID */
@@ -132,6 +158,10 @@ export const resetUserPassword = (id: string, password: string) =>
 /** 角色列表（权限码 `system:role:list`） */
 export const getRoleList = () =>
   http.get<Array<SystemRoleItem>>("/api/system/role/list");
+
+/** 当前用户可授予的角色与权限码（登录即可访问，服务端已按授权上限过滤） */
+export const getGrantable = () =>
+  http.get<Grantable>("/api/system/role/grantable");
 
 /** 权限码目录（权限码 `system:role:list`） */
 export const getPermissionList = () =>

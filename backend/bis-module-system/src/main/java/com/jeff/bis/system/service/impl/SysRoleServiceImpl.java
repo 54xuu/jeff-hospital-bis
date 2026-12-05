@@ -16,8 +16,10 @@ import com.jeff.bis.system.mapper.SysRoleMapper;
 import com.jeff.bis.system.mapper.SysRolePermissionMapper;
 import com.jeff.bis.system.mapper.SysUserRoleMapper;
 import com.jeff.bis.system.security.CurrentUserService;
+import com.jeff.bis.system.security.GrantGuard;
 import com.jeff.bis.system.service.AuditLogService;
 import com.jeff.bis.system.service.SysRoleService;
+import com.jeff.bis.system.vo.GrantableVO;
 import com.jeff.bis.system.vo.SysRoleSaveRequest;
 import com.jeff.bis.system.vo.SysRoleVO;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -47,19 +49,22 @@ public class SysRoleServiceImpl implements SysRoleService {
     private final SysPermissionMapper permissionMapper;
     private final CurrentUserService currentUserService;
     private final AuditLogService auditLogService;
+    private final GrantGuard grantGuard;
 
     public SysRoleServiceImpl(SysRoleMapper roleMapper,
                               SysRolePermissionMapper rolePermissionMapper,
                               SysUserRoleMapper userRoleMapper,
                               SysPermissionMapper permissionMapper,
                               CurrentUserService currentUserService,
-                              AuditLogService auditLogService) {
+                              AuditLogService auditLogService,
+                              GrantGuard grantGuard) {
         this.roleMapper = roleMapper;
         this.rolePermissionMapper = rolePermissionMapper;
         this.userRoleMapper = userRoleMapper;
         this.permissionMapper = permissionMapper;
         this.currentUserService = currentUserService;
         this.auditLogService = auditLogService;
+        this.grantGuard = grantGuard;
     }
 
     @Override
@@ -78,6 +83,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     public SysRoleVO create(SysRoleSaveRequest request) {
         String code = request.code().trim();
         ensureCodeAvailable(code, null);
+        grantGuard.assertPermissionsGrantable(request.permissions());
         List<String> permissions = resolvePermissions(request.permissions());
         LocalDateTime now = LocalDateTime.now();
         String operator = currentUsername();
@@ -102,10 +108,12 @@ public class SysRoleServiceImpl implements SysRoleService {
     @Transactional
     public SysRoleVO update(Long id, SysRoleSaveRequest request) {
         SysRoleDO existing = requireRole(id);
+        grantGuard.assertRoleEditable(existing);
         String code = request.code().trim();
         if (!existing.getCode().equals(code)) {
             throw new BizException(ErrorCode.CONFLICT, "角色编码创建后不可修改");
         }
+        grantGuard.assertPermissionsGrantable(request.permissions());
         List<String> permissions = resolvePermissions(request.permissions());
         roleMapper.update(null, new LambdaUpdateWrapper<SysRoleDO>()
                 .eq(SysRoleDO::getId, id)
@@ -130,6 +138,7 @@ public class SysRoleServiceImpl implements SysRoleService {
         if (SystemPermissions.SUPER_ADMIN_ROLE.equals(existing.getCode())) {
             throw new BizException(ErrorCode.CONFLICT, "内置超级管理员角色不允许删除");
         }
+        grantGuard.assertRoleEditable(existing);
         long boundUsers = userRoleMapper.selectCount(new LambdaQueryWrapper<SysUserRoleDO>()
                 .eq(SysUserRoleDO::getRoleId, id));
         if (boundUsers > 0) {
@@ -138,6 +147,23 @@ public class SysRoleServiceImpl implements SysRoleService {
         roleMapper.deleteById(id);
         rolePermissionMapper.delete(new LambdaQueryWrapper<SysRolePermissionDO>()
                 .eq(SysRolePermissionDO::getRoleId, id));
+    }
+
+    @Override
+    public GrantableVO grantable() {
+        boolean superAdmin = grantGuard.isSuperAdmin();
+        List<GrantableVO.GrantableRole> roles = grantGuard.grantableRoles().stream()
+                .map(role -> new GrantableVO.GrantableRole(role.getId(), role.getCode(), role.getName()))
+                .toList();
+        // 非超级管理员只下发自身持有的权限码（永不含 *:*:*）
+        Set<String> ownCodes = superAdmin ? Set.of() : grantGuard.ownPermissions();
+        List<GrantableVO.GrantablePermission> permissions = permissionMapper.selectList(
+                        new LambdaQueryWrapper<SysPermissionDO>().orderByAsc(SysPermissionDO::getSortOrder))
+                .stream()
+                .filter(item -> superAdmin || ownCodes.contains(item.getCode()))
+                .map(item -> new GrantableVO.GrantablePermission(item.getCode(), item.getName(), item.getModule()))
+                .toList();
+        return new GrantableVO(superAdmin, roles, permissions);
     }
 
     private SysRoleDO requireRole(Long id) {

@@ -1,5 +1,6 @@
 package com.jeff.bis.system.service;
 
+import com.jeff.bis.system.vo.GrantableVO;
 import com.jeff.bis.system.vo.SysRoleSaveRequest;
 import com.jeff.bis.system.vo.SysRoleVO;
 
@@ -29,4 +30,9 @@ public interface SysRoleService {
      * 逻辑删除角色；内置超级管理员角色与仍被用户绑定的角色不允许删除。
      */
     void delete(Long id);
+
+    /**
+     * 当前用户可授予的角色与权限码（非超级管理员不超过自身权限）。
+     */
+    GrantableVO grantable();
 }

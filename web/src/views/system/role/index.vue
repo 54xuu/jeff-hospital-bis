@@ -11,10 +11,11 @@ import BisFormDialog from "@/components/BisFormDialog/index.vue";
 import {
   createRole,
   deleteRole,
-  getPermissionList,
+  getGrantable,
   getRoleList,
   updateRole,
-  type SystemPermissionItem,
+  type Grantable,
+  type GrantablePermission,
   type SystemRoleForm,
   type SystemRoleItem
 } from "@/api/modules/system";
@@ -54,7 +55,9 @@ const columns: Array<BisTableColumn> = [
 
 const list = ref<Array<SystemRoleItem>>([]);
 const loading = ref(false);
-const permissionOptions = ref<Array<SystemPermissionItem>>([]);
+/** 仅包含当前用户可授予的权限码（非超级管理员不超过自身权限） */
+const permissionOptions = ref<Array<GrantablePermission>>([]);
+const grantable = ref<Grantable | null>(null);
 
 const dialogVisible = ref(false);
 const dialogTitle = ref("");
@@ -82,7 +85,7 @@ const rules: FormRules = {
 
 /** 权限码按所属模块分组展示 */
 const permissionGroups = computed(() => {
-  const groups = new Map<string, Array<SystemPermissionItem>>();
+  const groups = new Map<string, Array<GrantablePermission>>();
   permissionOptions.value.forEach(item => {
     const module = item.module || "other";
     if (!groups.has(module)) groups.set(module, []);
@@ -118,9 +121,22 @@ async function loadData() {
   }
 }
 
-async function loadPermissions() {
+const isSuperAdmin = computed(() => grantable.value?.superAdmin === true);
+
+/** 当前用户可管理的角色编码：非超级管理员只能改权限不超过自身的角色，内置超级管理员角色不可改 */
+const manageableRoleCodes = computed(
+  () => new Set(grantable.value?.roles.map(item => item.code) ?? [])
+);
+
+function canManageRole(row: SystemRoleItem) {
+  return isSuperAdmin.value || manageableRoleCodes.value.has(row.code);
+}
+
+async function loadGrantable() {
   try {
-    permissionOptions.value = await getPermissionList();
+    const result = await getGrantable();
+    grantable.value = result;
+    permissionOptions.value = result.permissions ?? [];
   } catch (error) {
     message(errorText(error), { type: "error" });
   }
@@ -219,7 +235,7 @@ async function handleDelete(row: SystemRoleItem) {
 }
 
 onMounted(async () => {
-  await loadPermissions();
+  await loadGrantable();
   await loadData();
 });
 </script>
@@ -253,7 +269,7 @@ onMounted(async () => {
         </template>
         <template #actions="{ row }">
           <el-button
-            v-if="canSave"
+            v-if="canSave && canManageRole(row as SystemRoleItem)"
             link
             type="primary"
             @click="handleEdit(row as SystemRoleItem)"
@@ -261,7 +277,7 @@ onMounted(async () => {
             编辑
           </el-button>
           <el-button
-            v-if="canSave"
+            v-if="canSave && canManageRole(row as SystemRoleItem)"
             link
             type="primary"
             @click="handleToggleStatus(row as SystemRoleItem)"
@@ -269,13 +285,21 @@ onMounted(async () => {
             {{ row.status === 1 ? "停用" : "启用" }}
           </el-button>
           <el-button
-            v-if="canDelete"
+            v-if="canDelete && canManageRole(row as SystemRoleItem)"
             link
             type="danger"
             @click="handleDelete(row as SystemRoleItem)"
           >
             删除
           </el-button>
+          <span
+            v-if="
+              (canSave || canDelete) && !canManageRole(row as SystemRoleItem)
+            "
+            class="action-hint"
+          >
+            无权管理
+          </span>
         </template>
       </BisDataTable>
     </el-card>
@@ -347,6 +371,11 @@ onMounted(async () => {
 <style lang="scss" scoped>
 .permission-groups {
   width: 100%;
+}
+
+.action-hint {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
 }
 
 .permission-group {

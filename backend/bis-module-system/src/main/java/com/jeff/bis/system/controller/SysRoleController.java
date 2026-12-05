@@ -4,6 +4,7 @@ import com.jeff.bis.framework.common.ApiResponse;
 import com.jeff.bis.framework.common.BizException;
 import com.jeff.bis.framework.common.ErrorCode;
 import com.jeff.bis.system.service.SysRoleService;
+import com.jeff.bis.system.vo.GrantableVO;
 import com.jeff.bis.system.vo.SysRoleSaveRequest;
 import com.jeff.bis.system.vo.SysRoleVO;
 import jakarta.validation.Valid;
@@ -37,6 +38,16 @@ public class SysRoleController {
     @PreAuthorize("hasAuthority('system:role:list')")
     public ApiResponse<List<SysRoleVO>> list() {
         return ApiResponse.success(sysRoleService.list());
+    }
+
+    /**
+     * 当前用户可授予的角色与权限码。登录即可访问：只返回不超过自身权限的部分，
+     * 供角色页（权限码勾选）与用户页（角色下拉）过滤可选项。
+     */
+    @GetMapping("/grantable")
+    @PreAuthorize("isAuthenticated()")
+    public ApiResponse<GrantableVO> grantable() {
+        return ApiResponse.success(sysRoleService.grantable());
     }
 
     @PostMapping

@@ -11,11 +11,13 @@ import BisFormDialog from "@/components/BisFormDialog/index.vue";
 import {
   createUser,
   deleteUser,
+  getGrantable,
   getRoleList,
   getUserPage,
   resetUserPassword,
   updateUser,
   updateUserStatus,
+  type GrantableRole,
   type SystemRoleItem,
   type SystemUserForm,
   type SystemUserItem
@@ -59,6 +61,8 @@ const pageNo = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
 const roleOptions = ref<Array<SystemRoleItem>>([]);
+/** 当前用户可授予的角色（服务端已按授权上限过滤），作为角色下拉数据源 */
+const grantableRoles = ref<Array<GrantableRole>>([]);
 const hospitalOptions = ref<Array<HospitalItem>>([]);
 
 const dialogVisible = ref(false);
@@ -114,6 +118,24 @@ function errorText(error: unknown) {
   return (error as Error)?.message || "操作失败";
 }
 
+const roleNameMap = computed(() => {
+  const map = new Map<string, string>();
+  roleOptions.value.forEach(item => map.set(item.code, item.name));
+  grantableRoles.value.forEach(item => {
+    if (!map.has(item.code)) map.set(item.code, item.name);
+  });
+  return map;
+});
+
+/** 列表中角色显示为「名称（编码）」，无角色目录权限时只显示编码 */
+function roleNames(codes?: Array<string>) {
+  if (!codes?.length) return [];
+  return codes.map(code => {
+    const name = roleNameMap.value.get(code);
+    return name ? `${name}（${code}）` : code;
+  });
+}
+
 function hospitalNames(ids?: Array<string>) {
   if (!ids?.length) return "—";
   return ids.map(id => hospitalNameMap.value.get(id) ?? id).join("、");
@@ -124,10 +146,18 @@ function formatTime(value?: string) {
 }
 
 async function loadOptions() {
-  // 角色与医院下拉分别需要 `system:role:list` 与 `hospital:list`，无权限时不请求
+  // 角色目录与医院下拉分别需要 `system:role:list` 与 `hospital:list`，无权限时不请求
   if (hasPerms("system:role:list")) {
     try {
       roleOptions.value = await getRoleList();
+    } catch (error) {
+      message(errorText(error), { type: "error" });
+    }
+  }
+  if (canSave) {
+    // 可授予角色登录即可获取，非超级管理员只收到不超过自身权限的角色
+    try {
+      grantableRoles.value = (await getGrantable()).roles ?? [];
     } catch (error) {
       message(errorText(error), { type: "error" });
     }
@@ -348,12 +378,12 @@ onMounted(async () => {
         <template #roles="{ row }">
           <template v-if="row.roleCodes?.length">
             <el-tag
-              v-for="code in row.roleCodes"
-              :key="code"
+              v-for="(label, index) in roleNames(row.roleCodes)"
+              :key="row.roleCodes[index]"
               class="tag-gap"
               size="small"
             >
-              {{ code }}
+              {{ label }}
             </el-tag>
           </template>
           <span v-else>—</span>
@@ -456,8 +486,8 @@ onMounted(async () => {
           style="width: 100%"
         >
           <el-option
-            v-for="item in roleOptions"
-            :key="item.id"
+            v-for="item in grantableRoles"
+            :key="item.code"
             :label="`${item.name}（${item.code}）`"
             :value="item.code"
           />
