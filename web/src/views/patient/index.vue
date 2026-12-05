@@ -48,7 +48,6 @@ const columns: Array<BisTableColumn> = [
   { prop: "idType", label: "证件类型", width: 100, slot: "idType" },
   { prop: "idNo", label: "证件号", minWidth: 150, showOverflowTooltip: true },
   { prop: "phone", label: "手机号", width: 120 },
-  { prop: "address", label: "地址", minWidth: 150, showOverflowTooltip: true },
   {
     prop: "insuranceNo",
     label: "医保号",

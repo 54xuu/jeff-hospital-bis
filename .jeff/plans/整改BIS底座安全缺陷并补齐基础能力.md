@@ -163,7 +163,7 @@
   - 验收：`pnpm lint && pnpm typecheck && pnpm build` 0 error，`pnpm test:e2e` 通过；截图存入 `.tmp/final-shots/`。
   - 提交：`refactor: 清理模板残留并重组菜单`
   - 依赖：G17
-- [ ] G19 列表表单体验与工作台
+- [x] G19 列表表单体验与工作台
   - 开发：`bis.scss` 统一弹窗内控件 100% 宽；`BisFormDialog` 支持两列；新增 `usePagedList`、`useHospitalOptions` 并重构现有页面；患者列表去掉地址列、增加年龄，1440 宽无横向滚动；角色页改权限树（全选、搜索）；审计页动作显示中文并增加 IP 列；首页改为工作台（待办数、快捷入口、系统信息）。
   - 验收：`pnpm test:e2e` 通过；固定视口截图存入 `.tmp/final-shots/`。
   - 提交：`style: 修复列表与表单体验并重做工作台`

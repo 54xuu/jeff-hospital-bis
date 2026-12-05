@@ -9,6 +9,7 @@ import BisDataTable, {
 import { getAuditPage, type AuditLogItem } from "@/api/modules/system";
 import { auditExportUrl } from "@/api/modules/ops";
 import { hasPerms } from "@/utils/auth";
+import BisDictTag from "@/components/BisDictTag/index.vue";
 import { message } from "@/utils/message";
 
 defineOptions({
@@ -32,9 +33,10 @@ function handleExport() {
 const columns: Array<BisTableColumn> = [
   { prop: "createTime", label: "发生时间", width: 170, slot: "createTime" },
   { prop: "operator", label: "操作者", width: 130 },
-  { prop: "action", label: "动作", width: 160 },
+  { prop: "action", label: "动作", width: 160, slot: "action" },
   { prop: "target", label: "对象", minWidth: 200, showOverflowTooltip: true },
   { prop: "result", label: "结果", width: 90, slot: "result" },
+  { prop: "clientIp", label: "客户端 IP", width: 140 },
   {
     prop: "detail",
     label: "补充说明",
@@ -169,6 +171,9 @@ onMounted(() => {
       >
         <template #createTime="{ row }">
           {{ formatTime(row.createTime) }}
+        </template>
+        <template #action="{ row }">
+          <BisDictTag type-code="audit_action" :value="row.action" />
         </template>
         <template #result="{ row }">
           <el-tag :type="row.result === 'SUCCESS' ? 'success' : 'danger'">

@@ -13,7 +13,7 @@ import { resolve } from "node:path";
 
 /** 菜单路由清单（与 src/router/modules/*.ts 的静态菜单保持一致） */
 const MENU_ROUTES = [
-  { path: "/welcome", title: "首页", file: "01-welcome" },
+  { path: "/welcome", title: "工作台", menu: "首页", file: "01-welcome" },
   { path: "/base/hospital", title: "医院管理", file: "02-hospital" },
   { path: "/base/dept", title: "科室管理", file: "03-dept" },
   { path: "/base/patient", title: "患者管理", file: "04-patient" },
@@ -87,7 +87,7 @@ async function login(page: Page) {
   await page.getByTestId("login-submit").click();
 
   await expect(page).toHaveURL(/#\/welcome/);
-  await expect(page.locator(".bis-page-header__title")).toHaveText("首页");
+  await expect(page.locator(".bis-page-header__title")).toHaveText("工作台");
 }
 
 /** 路由 → 所属菜单分组 */

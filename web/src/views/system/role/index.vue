@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import dayjs from "dayjs";
 import { ElMessageBox, type FormRules } from "element-plus";
 import BisPageHeader from "@/components/BisPageHeader/index.vue";
@@ -97,6 +97,60 @@ const permissionGroups = computed(() => {
     items
   }));
 });
+
+/** 权限树实例：编辑已有角色时需要按角色权限重新勾选 */
+const permissionTreeRef = ref();
+
+/** 权限树节点的过滤关键字 */
+const permissionKeyword = ref("");
+
+/** 权限树：模块为父节点、权限码为叶子，按关键字过滤后用 Tree 展示（支持全选） */
+const permissionTree = computed(() => {
+  const keyword = permissionKeyword.value.trim().toLowerCase();
+  return permissionGroups.value
+    .map(group => {
+      const items = keyword
+        ? group.items.filter(
+            item =>
+              item.name.toLowerCase().includes(keyword) ||
+              item.code.toLowerCase().includes(keyword)
+          )
+        : group.items;
+      return {
+        key: `module:${group.module}`,
+        label: group.label,
+        children: items.map(item => ({ key: item.code, label: item.name }))
+      };
+    })
+    .filter(node => node.children.length > 0);
+});
+
+/** 打开弹窗或切换角色时按表单里的权限码回填勾选状态 */
+watch(
+  () => dialogVisible.value,
+  visible => {
+    if (!visible) return;
+    nextTick(() => {
+      permissionTreeRef.value?.setCheckedKeys(form.permissions, false);
+    });
+  }
+);
+
+/** 树勾选 → 权限码数组 */
+function onPermissionCheck(keys: Array<string | number>) {
+  form.permissions = keys.filter(
+    key => typeof key === "string" && !String(key).startsWith("module:")
+  ) as string[];
+}
+
+/** 全选/清空 */
+function checkAllPermissions(checked: boolean) {
+  form.permissions = checked
+    ? permissionTree.value.flatMap(node =>
+        node.children.map(child => child.key)
+      )
+    : [];
+}
 
 function errorText(error: unknown) {
   return (error as Error)?.message || "操作失败";
@@ -330,23 +384,30 @@ onMounted(async () => {
         />
       </el-form-item>
       <el-form-item label="权限码" prop="permissions">
-        <div class="permission-groups">
-          <div
-            v-for="group in permissionGroups"
-            :key="group.module"
-            class="permission-group"
-          >
-            <p class="permission-group__title">{{ group.label }}</p>
-            <el-checkbox-group v-model="form.permissions">
-              <el-checkbox
-                v-for="item in group.items"
-                :key="item.code"
-                :value="item.code"
-              >
-                {{ item.name }}
-              </el-checkbox>
-            </el-checkbox-group>
+        <div class="permission-tree">
+          <div class="permission-tree__toolbar">
+            <el-input
+              v-model="permissionKeyword"
+              placeholder="搜索权限名称或编码"
+              clearable
+              class="permission-tree__search"
+            />
+            <el-button link type="primary" @click="checkAllPermissions(true)"
+              >全选</el-button
+            >
+            <el-button link @click="checkAllPermissions(false)">清空</el-button>
           </div>
+          <el-tree
+            ref="permissionTreeRef"
+            :data="permissionTree"
+            node-key="key"
+            show-checkbox
+            default-expand-all
+            :props="{ label: 'label', children: 'children' }"
+            :default-checked-keys="form.permissions"
+            :check-strictly="true"
+            @check="(_, info) => onPermissionCheck(info.checkedKeys)"
+          />
         </div>
       </el-form-item>
       <el-form-item label="状态" prop="status">
@@ -369,22 +430,23 @@ onMounted(async () => {
 </template>
 
 <style lang="scss" scoped>
-.permission-groups {
+.permission-tree {
   width: 100%;
-}
+  max-height: 360px;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 6px;
 
-.action-hint {
-  font-size: 12px;
-  color: var(--el-text-color-placeholder);
-}
+  &__toolbar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
 
-.permission-group {
-  padding: 8px 0;
-
-  &__title {
-    margin: 0 0 4px;
-    font-size: 13px;
-    color: var(--el-text-color-regular);
+  &__search {
+    flex: 1;
   }
 }
 </style>
