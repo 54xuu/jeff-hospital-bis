@@ -1,6 +1,10 @@
 {
   "Version": "1.0.0",
   "Title": "医院基础信息系统",
+  "SubTitle": "医院基础信息系统",
+  "LoginFooter": "本系统仅限授权人员使用，操作全程留痕",
+  "Copyright": "BIS 医院基础信息系统",
+  "Company": "",
   "AppKey": "bis",
   "FixedHeader": true,
   "HiddenSideBar": false,

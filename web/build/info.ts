@@ -7,7 +7,7 @@ import boxen, { type Options as BoxenOptions } from "boxen";
 dayjs.extend(duration);
 
 const welcomeMessage = gradient(["cyan", "magenta"]).multiline(
-  `您好! 欢迎使用 pure-admin 开源项目\n我们为您精心准备了下面两个贴心的保姆级文档\nhttps://pure-admin.cn\nhttps://pure-admin-utils.netlify.app`
+  `BIS 医院基础信息系统\n模块化单体 · 达梦 DM8 · 可复制为各业务系统\n构建与部署说明见仓库 README`
 );
 
 const boxenOptions: BoxenOptions = {

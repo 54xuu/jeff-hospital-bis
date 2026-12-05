@@ -14,6 +14,8 @@ const router = useRouter();
 const route = useRoute();
 const { $storage } = useGlobal<GlobalPropertiesApi>();
 const title = getConfig().Title ?? "医院基础信息系统";
+const subtitle = getConfig("SubTitle") || "医院 · 科室 · 患者主数据管理平台";
+const loginFooter = getConfig("LoginFooter");
 const logoUrl = `${import.meta.env.BASE_URL}logo.svg`;
 
 const form = reactive({
@@ -322,7 +324,7 @@ async function onSubmit() {
           <div class="login-brand__text">
             <h1 class="login-brand__title">{{ title }}</h1>
             <p class="login-brand__subtitle">
-              医院 · 科室 · 患者主数据管理平台
+              {{ subtitle }}
             </p>
           </div>
         </div>
@@ -368,6 +370,7 @@ async function onSubmit() {
             登录
           </el-button>
         </el-form>
+        <p v-if="loginFooter" class="login-footer">{{ loginFooter }}</p>
 
         <p class="login-foot">医院内网系统 · 账号由信息科统一分配</p>
       </div>
@@ -398,6 +401,13 @@ async function onSubmit() {
   justify-content: center;
   min-height: 100%;
   padding: 24px;
+}
+
+.login-footer {
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  text-align: center;
 }
 
 .login-card {
@@ -591,6 +601,13 @@ async function onSubmit() {
 @media (width <= 768px) {
   .login-panel {
     padding: 16px;
+  }
+
+  .login-footer {
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    text-align: center;
   }
 
   .login-card {

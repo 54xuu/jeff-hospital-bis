@@ -153,7 +153,7 @@
   - 验收：`pnpm test:e2e` 新增报告流转用例通过；`.tmp/verify/g16-flow.sh` 走通提交→驳回→再提交→审核通过→撤回。
   - 提交：`feat: 检验报告审核示例模块`
   - 依赖：G15
-- [ ] G17 品牌配置点与 Logo 候选
+- [x] G17 品牌配置点与 Logo 候选
   - 开发：按 logo-generator 流程出不少于 6 个 SVG 候选与对比页；`platform-config.json` 增加副标题、登录页脚注、版权方；`index.html` 改 `zh-CN`、加载色改品牌色；`build/info.ts` 启动横幅改为本产品。
   - 验收：`pnpm lint && pnpm typecheck && pnpm build && pnpm test:e2e` 通过；候选页 `/home/xujian/cdbox/jeff-hospital-bis/.tmp/logo-candidates/index.html` 存在。
   - 提交：`style: 增加品牌配置点与 Logo 候选`
