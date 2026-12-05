@@ -143,7 +143,7 @@
   - 验收：`./mvnw -q test` 通过；`.tmp/verify/g14-ops.sh` 断言强退后对方下次请求 401、导出文件可解析、立即执行任务产生日志。
   - 提交：`feat: 在线用户登录日志导出与定时任务`
   - 依赖：G13
-- [ ] G15 审核工作流引擎
+- [x] G15 审核工作流引擎
   - 开发：新增底座模块 `bis-module-flow`（V14 `WF_DEFINITION/WF_NODE/WF_INSTANCE/WF_TASK`，后两表带 `HOSPITAL_ID` 并注册为隔离表）。`FlowService` 提供提交、批量通过、驳回、撤回、待办、已办、我的发起、流转历史；`FlowBizHandler` SPI；节点支持任一通过或全部通过、按权限码或指定人、禁止自审、驳回到发起人或上一节点；用乐观锁防重复审核。前端流程中心、流程定义页、`BisFlowTimeline`、`BisFlowActionBar`。
   - 验收：`./mvnw -q test` 通过，含状态机与并发审核用例；`./mvnw -q -Pdm-it verify` 通过。
   - 提交：`feat: 通用审核工作流引擎`

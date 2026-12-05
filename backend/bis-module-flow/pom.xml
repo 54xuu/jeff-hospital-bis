@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.jeff.bis</groupId>
+        <artifactId>bis</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>bis-module-flow</artifactId>
+    <packaging>jar</packaging>
+
+    <name>bis-module-flow</name>
+    <description>通用审核工作流引擎：流程定义、实例、任务与业务回调 SPI。</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.jeff.bis</groupId>
+            <artifactId>bis-framework</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.jeff.bis</groupId>
+            <artifactId>bis-module-system</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

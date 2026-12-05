@@ -20,6 +20,7 @@
         <module>bis-module-dept</module>
         <module>bis-module-patient</module>
         <module>bis-module-staff</module>
+        <module>bis-module-flow</module>
         <module>bis-server</module>
     </modules>
 
@@ -73,6 +74,11 @@
             <dependency>
                 <groupId>com.jeff.bis</groupId>
                 <artifactId>bis-module-staff</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.jeff.bis</groupId>
+                <artifactId>bis-module-flow</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>
