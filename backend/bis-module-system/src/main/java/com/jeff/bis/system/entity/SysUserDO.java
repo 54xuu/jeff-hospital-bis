@@ -33,6 +33,8 @@ public class SysUserDO {
     private LocalDateTime passwordUpdatedAt;
     /** 最近一次登录成功时间 */
     private LocalDateTime lastLoginAt;
+    /** 关联的员工档案 ID（可选） */
+    private Long staffId;
 
     public Long getId() {
         return id;
@@ -152,5 +154,13 @@ public class SysUserDO {
 
     public void setLastLoginAt(LocalDateTime lastLoginAt) {
         this.lastLoginAt = lastLoginAt;
+    }
+
+    public Long getStaffId() {
+        return staffId;
+    }
+
+    public void setStaffId(Long staffId) {
+        this.staffId = staffId;
     }
 }

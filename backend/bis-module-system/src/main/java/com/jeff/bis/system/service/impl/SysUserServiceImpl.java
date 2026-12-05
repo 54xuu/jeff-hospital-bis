@@ -141,6 +141,7 @@ public class SysUserServiceImpl implements SysUserService {
         entity.setPasswordHash(passwordHash);
         entity.setPasswordUpdatedAt(now);
         entity.setMustChangePassword(0);
+        entity.setStaffId(request.staffId());
         entity.setDisplayName(request.displayName().trim());
         entity.setPhone(trimToNull(request.phone()));
         entity.setStatus(request.status() == null ? STATUS_ENABLED : request.status());
@@ -181,6 +182,7 @@ public class SysUserServiceImpl implements SysUserService {
                 .set(SysUserDO::getPhone, trimToNull(request.phone()))
                 .set(SysUserDO::getStatus, nextStatus)
                 .set(SysUserDO::getRemark, trimToNull(request.remark()))
+                .set(SysUserDO::getStaffId, request.staffId())
                 .set(SysUserDO::getUpdateBy, currentUsername())
                 .set(SysUserDO::getUpdateTime, LocalDateTime.now());
         if (StringUtils.hasText(request.password())) {

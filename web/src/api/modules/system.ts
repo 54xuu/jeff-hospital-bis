@@ -7,6 +7,8 @@ import {
 
 /** 系统用户 */
 export interface SystemUserItem {
+  /** 关联的员工档案 ID */
+  staffId?: string;
   /** 雪花 ID */
   id: string;
   username: string;
@@ -33,6 +35,8 @@ export interface SystemUserQuery extends PageParams {
 export type SystemUserForm = Omit<SystemUserItem, "id" | "createTime"> & {
   id?: string;
   password?: string;
+  /** 关联的员工档案 ID（可选，用于从员工带出显示名） */
+  staffId?: string;
 };
 
 /** 角色 */

@@ -250,7 +250,7 @@ class SysUserServiceImplTest {
         when(userHospitalMapper.selectList(any())).thenReturn(List.of());
 
         service.update(STAFF_ID, new SysUserSaveRequest(STAFF_ID, "staff", "测试用户", null, 1, null, null,
-                List.of("nurse"), List.of(HOSPITAL_A)));
+                List.of("nurse"), List.of(HOSPITAL_A), null));
 
         // 角色与授权医院都在 update 中变更：失效该用户的授权快照
         verify(snapshotCache).evictUser(STAFF_ID);
@@ -284,7 +284,7 @@ class SysUserServiceImplTest {
 
         // 用户名冲突（409）：变更没有发生，不应失效授权快照
         assertThatThrownBy(() -> service.update(STAFF_ID, new SysUserSaveRequest(STAFF_ID, "staff", "测试用户", null,
-                1, null, null, List.of("nurse"), List.of(HOSPITAL_A))))
+                1, null, null, List.of("nurse"), List.of(HOSPITAL_A), null)))
                 .isInstanceOf(BizException.class)
                 .satisfies(ex -> assertThat(((BizException) ex).getHttpStatus())
                         .isEqualTo(ErrorCode.CONFLICT.getHttpStatus()));
@@ -308,7 +308,7 @@ class SysUserServiceImplTest {
 
     private static SysUserSaveRequest request(Long id, String username, List<String> roleCodes,
                                               List<Long> hospitalIds) {
-        return new SysUserSaveRequest(id, username, "测试用户", null, 1, null, PASSWORD, roleCodes, hospitalIds);
+        return new SysUserSaveRequest(id, username, "测试用户", null, 1, null, PASSWORD, roleCodes, hospitalIds, null);
     }
 
     private static LoginUser loginUser(Long userId, String username, List<String> permissions,

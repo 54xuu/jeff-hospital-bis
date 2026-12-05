@@ -133,7 +133,7 @@
   - 验收：`./mvnw -q test`、`./mvnw -q -Pdm-it verify`、`pnpm test:e2e` 通过。
   - 提交：`fix: 完善医院科室患者模块`
   - 依赖：G11
-- [ ] G13 员工管理
+- [x] G13 员工管理
   - 开发：新增 `bis-module-staff`（V12 `STAFF`：院内工号、姓名、拼音码、性别、科室、职称、职务、岗位类别、资质、状态）；`SYS_USER` 增可选 `STAFF_ID`；前端员工页与 `BisStaffSelect`。
   - 验收：`./mvnw -q test` 与 `pnpm test:e2e` 通过；用户页选员工后显示名自动带出。
   - 提交：`feat: 员工管理模块`

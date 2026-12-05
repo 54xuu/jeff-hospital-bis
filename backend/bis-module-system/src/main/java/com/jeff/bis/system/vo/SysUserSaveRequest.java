@@ -20,6 +20,7 @@ import java.util.List;
  * @param password    明文口令：新增必填，编辑时非空则重置口令
  * @param roleCodes   角色编码集合
  * @param hospitalIds 授权医院 ID 集合
+ * @param staffId     关联的员工档案 ID（可选）
  */
 public record SysUserSaveRequest(
         Long id,
@@ -48,5 +49,8 @@ public record SysUserSaveRequest(
 
         List<String> roleCodes,
 
-        List<Long> hospitalIds) {
+        List<Long> hospitalIds,
+
+        /** 关联的员工档案 ID（可选，用于从员工带出显示名） */
+        Long staffId) {
 }

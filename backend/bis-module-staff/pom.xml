@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.jeff.bis</groupId>
+        <artifactId>bis</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>bis-module-staff</artifactId>
+    <packaging>jar</packaging>
+
+    <name>bis-module-staff</name>
+    <description>员工管理模块（院内职工档案：工号、科室、职称、岗位与资质）。</description>
+
+    <dependencies>
+        <!-- 汉字转拼音：生成员工姓名拼音码 -->
+        <dependency>
+            <groupId>com.belerweb</groupId>
+            <artifactId>pinyin4j</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.jeff.bis</groupId>
+            <artifactId>bis-framework</artifactId>
+        </dependency>
+        <!-- 底座：医院数据范围、当前用户；科室下拉由前端按科室接口取 -->
+        <dependency>
+            <groupId>com.jeff.bis</groupId>
+            <artifactId>bis-module-system</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

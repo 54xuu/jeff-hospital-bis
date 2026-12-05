@@ -23,6 +23,7 @@ import {
   type SystemUserItem
 } from "@/api/modules/system";
 import { getHospitalList, type HospitalItem } from "@/api/modules/hospital";
+import { getStaffOptions, type StaffItem } from "@/api/modules/staff";
 import type { EnableStatus } from "@/api/http";
 import { hasPerms } from "@/utils/auth";
 import { message } from "@/utils/message";
@@ -76,6 +77,7 @@ const form = reactive<SystemUserForm>({
   password: "",
   roleCodes: [],
   hospitalIds: [],
+  staffId: undefined as string | undefined,
   status: 1,
   remark: ""
 });
@@ -212,6 +214,8 @@ function resetForm() {
   form.password = "";
   form.roleCodes = [];
   form.hospitalIds = [];
+  form.staffId = undefined;
+  staffOptions.value = [];
   form.status = 1;
   form.remark = "";
 }
@@ -220,6 +224,7 @@ function handleCreate() {
   resetForm();
   dialogTitle.value = "新增用户";
   dialogVisible.value = true;
+  loadStaffOptions();
 }
 
 function handleEdit(row: SystemUserItem) {
@@ -230,10 +235,41 @@ function handleEdit(row: SystemUserItem) {
   form.phone = row.phone ?? "";
   form.roleCodes = [...(row.roleCodes ?? [])];
   form.hospitalIds = [...(row.hospitalIds ?? [])];
+  form.staffId = row.staffId;
   form.status = row.status;
   form.remark = row.remark ?? "";
   dialogTitle.value = "编辑用户";
   dialogVisible.value = true;
+  loadStaffOptions();
+}
+
+const staffOptions = ref<Array<StaffItem>>([]);
+
+/** 选择员工后带出显示名：员工属于哪个医院由用户的第一个授权医院决定 */
+async function handleStaffChange(staffId?: string) {
+  if (!staffId) return;
+  const staff = staffOptions.value.find(item => item.id === staffId);
+  if (staff) {
+    form.displayName = staff.name;
+    if (form.hospitalIds.length === 0) {
+      form.hospitalIds = [staff.hospitalId];
+    }
+  }
+}
+
+/** 按第一个授权医院加载员工下拉；未选医院时为空 */
+async function loadStaffOptions() {
+  const hospitalId = form.hospitalIds[0];
+  if (!hospitalId) {
+    staffOptions.value = [];
+    return;
+  }
+  try {
+    staffOptions.value = await getStaffOptions(hospitalId);
+  } catch {
+    // 没有员工权限时静默降级为空列表，不阻塞用户管理
+    staffOptions.value = [];
+  }
 }
 
 async function handleSave() {
@@ -460,7 +496,7 @@ onMounted(async () => {
           maxlength="64"
         />
       </el-form-item>
-      <el-form-item label="口令" prop="password">
+      <el-form-item label="密码" prop="password">
         <el-input
           v-model="form.password"
           type="password"
@@ -468,6 +504,23 @@ onMounted(async () => {
           :placeholder="form.id ? '留空则不修改口令' : '不少于 8 位'"
           maxlength="64"
         />
+      </el-form-item>
+      <el-form-item label="关联员工">
+        <el-select
+          v-model="form.staffId"
+          placeholder="选择员工后自动带出显示名"
+          clearable
+          filterable
+          style="width: 100%"
+          @change="handleStaffChange"
+        >
+          <el-option
+            v-for="item in staffOptions"
+            :key="item.id"
+            :label="`${item.name}（${item.staffNo}）`"
+            :value="item.id"
+          />
+        </el-select>
       </el-form-item>
       <el-form-item label="联系电话" prop="phone">
         <el-input
