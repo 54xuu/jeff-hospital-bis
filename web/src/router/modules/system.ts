@@ -41,6 +41,15 @@ export default {
       }
     },
     {
+      path: "/system/dict",
+      name: "SystemDict",
+      component: () => import("@/views/system/dict/index.vue"),
+      meta: {
+        title: "数据字典",
+        permission: "system:dict:list"
+      }
+    },
+    {
       path: "/system/audit",
       name: "SystemAudit",
       component: () => import("@/views/system/audit/index.vue"),

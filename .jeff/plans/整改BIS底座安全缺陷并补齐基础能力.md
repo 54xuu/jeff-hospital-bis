@@ -123,7 +123,7 @@
   - 验收：`./mvnw -q test` 通过；`.tmp/verify/g10-password.sh` 断言弱密码 400、首次登录被引导改密、旧密码错误 400、改密后旧密码不能登录。
   - 提交：`feat: 密码策略与个人中心`
   - 依赖：G9
-- [ ] G11 数据字典
+- [x] G11 数据字典
   - 开发：V10 新增 `SYS_DICT_TYPE`、`SYS_DICT_DATA` 与 CRUD、缓存；种子含性别、证件类型、科室类型、医院等级、医院性质、民族、婚姻、职业、血型、审计动作、模块名称，编码在实施时核对卫生信息数据元值域代码；前端 `BisDictSelect`、`BisDictTag`、`useDict` 与字典管理页。
   - 验收：`./mvnw -q test` 与 `pnpm test:e2e` 通过；字典页停用一项后对应业务下拉即时消失。
   - 提交：`feat: 数据字典`

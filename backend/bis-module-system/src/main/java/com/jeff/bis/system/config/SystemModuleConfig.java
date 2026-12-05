@@ -30,6 +30,8 @@ public class SystemModuleConfig {
                 "SYS_USER_HOSPITAL",
                 "SYS_AUDIT_LOG",
                 "SYS_USER_PASSWORD_HISTORY",
+                "SYS_DICT_TYPE",
+                "SYS_DICT_DATA",
                 "BIS_SCHEMA_VERSION");
     }
 }

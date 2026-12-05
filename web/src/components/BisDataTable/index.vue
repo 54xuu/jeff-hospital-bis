@@ -18,6 +18,12 @@ export interface BisTableColumn {
   [key: string]: unknown;
 }
 
+defineOptions({
+  name: "BisDataTable",
+  // 透传属性与事件到 el-table（如 highlight-current-row、@row-click）
+  inheritAttrs: false
+});
+
 const props = defineProps({
   /** 表格数据 */
   data: {
@@ -104,6 +110,7 @@ const pageSizeModel = computed({
       border
       stripe
       style="width: 100%"
+      v-bind="$attrs"
     >
       <template #empty>
         <el-empty description="暂无数据" :image-size="80" />
