@@ -301,3 +301,24 @@ deploy/run-backend.sh --server.port=8090  # 追加的参数原样传给 jar
 - **端口冲突**：已有其它达梦 / Redis 容器占用 `5236` / `6379` 时会冲突，先停掉占用端口的容器。
 - **`init-db.sh` 报「找不到达梦容器」**：先启动 compose，或用 `BIS_DM_CONTAINER=jeff-bis-dm8` 指定现有容器。
 - **SQL 里的中文字面量报 `-2048`**：达梦 disql 在 POSIX locale 下无法解析中文字面量，因此 `00_init_schema.sql` 全为 ASCII，中文提示由 `init-db.sh` 打印。
+
+## 离线安装包（Linux）
+
+```bash
+deploy/packaging/build-package.sh                      # 输出 .tmp/dist/bis-<版本>-linux.tar.gz
+deploy/packaging/build-package.sh --with-jdk /usr/lib/jvm/java-17-openjdk-amd64
+```
+
+安装包内含 jar（已内置前端）、安装/升级/备份/恢复脚本、配置模板、systemd 单元与 Nginx 模板，目标机不需要联网。
+安装与运维步骤见包内 `README.md`（仓库内为 `deploy/packaging/linux/README.md`）。
+
+## 原生达梦（不依赖 Docker）
+
+`init-db.sh` 默认用达梦容器；在客户服务器上是原生安装时：
+
+```bash
+BIS_NATIVE=1 BIS_ENV_FILE=deploy/.env deploy/init-db.sh
+BIS_NATIVE=1 deploy/init-db.sh --test
+```
+
+脚本改用本机 `/opt/dmdbms/bin/disql` 直连 `BIS_DB_HOST:BIS_DB_PORT`，SQL 与容器方式完全一致。

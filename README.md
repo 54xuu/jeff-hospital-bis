@@ -164,6 +164,16 @@ pnpm dev
 
 `pnpm lint`、`pnpm typecheck`、`pnpm build` 全绿；`./mvnw test` 通过；起后端后逐个菜单点一遍，确认没有指向已删除模块的路由与接口。
 
+## 离线交付（Linux）
+
+```bash
+deploy/packaging/build-package.sh                # 组装 bis-<版本>-linux.tar.gz
+# 目标机上：
+tar -xzf bis-1.0.0-linux.tar.gz && cd bis && ./bin/install.sh --prefix /opt/bis
+```
+
+安装包已含 jar（前端内置）、安装/升级/备份/恢复脚本、systemd 与 Nginx 模板；详见 `deploy/packaging/linux/README.md`。
+
 ## 信创适配与验证范围
 
 目标组合：麒麟等国产 Linux（x86_64、ARM64）、国产 JDK 17、达梦 DM8、国产浏览器。

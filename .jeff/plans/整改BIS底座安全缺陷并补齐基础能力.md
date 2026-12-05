@@ -183,7 +183,7 @@
   - 验收：`E2E_BASE_URL=http://127.0.0.1:8080 pnpm test:e2e`（不启动 Vite）通过。
   - 提交：`feat: 后端 jar 内置前端静态资源`
   - 依赖：G21
-- [ ] G23 Linux 交付工具链
+- [x] G23 Linux 交付工具链
   - 开发：`deploy/packaging/` 新增 `build-package.sh`（组装 jar、指定 JDK 目录与脚本为离线包）与 `linux/` 的 `install.sh`（检查系统、架构、端口、空间，建用户与目录，装 systemd 服务）、`upgrade.sh`、`backup.sh`、`restore.sh`、Nginx 与 HTTPS 模板、中文安装和升级说明；`deploy/db/native/` 提供原生达梦建库脚本，`init-db.sh` 支持本机 disql。
   - 验收：`--prefix /home/xujian/cdbox/jeff-hospital-bis/.tmp/it-install --no-systemd --port 8090` 走通安装→启动→升级→备份→恢复。
   - 提交：`feat: Linux 离线安装升级备份工具链`

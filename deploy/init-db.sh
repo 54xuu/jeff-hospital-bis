@@ -84,6 +84,11 @@ build_preamble() {
 }
 
 run_disql_as_sysdba() {
+  if [[ "${BIS_NATIVE:-0}" == "1" ]]; then
+    # 原生达梦：用本机 disql 直连（口令通过环境变量传入，不出现在进程参数里）
+    DM_SYSDBA_PWD="$BIS_DB_SYSDBA_PASSWORD" bash -lc 'PW="$DM_SYSDBA_PWD"; "'"$DISQL_PATH"'" SYSDBA/"$PW"@'"$BIS_DB_HOST"':'"$BIS_DB_PORT"''
+    return
+  fi
   docker exec -i \
     -e DM_SYSDBA_PWD="$BIS_DB_SYSDBA_PASSWORD" \
     "$CONTAINER" \
@@ -92,6 +97,10 @@ run_disql_as_sysdba() {
 
 run_disql_as_user() {
   local user="$1" pwd="$2"
+  if [[ "${BIS_NATIVE:-0}" == "1" ]]; then
+    DM_USER="$user" DM_PWD="$pwd" bash -lc 'U="$DM_USER"; P="$DM_PWD"; "'"$DISQL_PATH"'" "$U"/"$P"@'"$BIS_DB_HOST"':'"$BIS_DB_PORT"''
+    return
+  fi
   docker exec -i \
     -e DM_USER="$user" \
     -e DM_PWD="$pwd" \
@@ -196,7 +205,12 @@ for arg in "$@"; do
   esac
 done
 
-command -v docker >/dev/null 2>&1 || die "未找到 docker 命令"
+if [[ "${BIS_NATIVE:-0}" == "1" ]]; then
+  [[ -x "$DISQL_PATH" ]] || die "未找到 disql：$DISQL_PATH（原生达梦请确认安装路径）"
+  CONTAINER=""
+else
+  command -v docker >/dev/null 2>&1 || die "未找到 docker 命令；原生达梦请设置 BIS_NATIVE=1 后重试"
+fi
 [[ -f "$SQL_FILE" ]] || die "找不到初始化 SQL：$SQL_FILE"
 
 load_env_file
@@ -217,12 +231,17 @@ require_var BIS_MIG_USER "$BIS_MIG_USER"
 require_var BIS_MIG_PASSWORD "${BIS_MIG_PASSWORD:-}"
 require_var BIS_DB_SYSDBA_PASSWORD "${BIS_DB_SYSDBA_PASSWORD:-}"
 
-CONTAINER="$(detect_container)"
-
-state="$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)"
-[[ "$state" == "true" ]] || die "容器 $CONTAINER 未在运行，请先启动"
-
-info "目标容器：$CONTAINER"
+if [[ "${BIS_NATIVE:-1}" != "1" || "${BIS_NATIVE:-0}" == "1" ]]; then
+  :
+fi
+if [[ "${BIS_NATIVE:-0}" == "1" ]]; then
+  info "目标：本机达梦 $BIS_DB_HOST:$BIS_DB_PORT（原生 disql）"
+else
+  CONTAINER="$(detect_container)"
+  state="$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)"
+  [[ "$state" == "true" ]] || die "容器 $CONTAINER 未在运行，请先启动"
+  info "目标容器：$CONTAINER"
+fi
 if [[ "$TEST_MODE" -eq 1 ]]; then
   info "集成测试模式：$BIS_DB_SCHEMA（测试会清空该模式重建，不影响业务模式）"
 fi

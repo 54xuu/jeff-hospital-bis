@@ -1,0 +1,23 @@
+[Unit]
+Description=BIS 医院基础信息系统
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 安装脚本会把下面两行替换为实际的用户与目录
+User=@BIS_USER@
+WorkingDirectory=@BIS_HOME@
+EnvironmentFile=@BIS_HOME@/conf/bis.env
+ExecStart=@BIS_JAVA@ -jar @BIS_HOME@/app/bis-server.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+# 只读根目录 + 限制提权
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=@BIS_HOME@
+
+[Install]
+WantedBy=multi-user.target
