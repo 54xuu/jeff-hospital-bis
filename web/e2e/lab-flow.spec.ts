@@ -7,8 +7,8 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
  *
  * 完整的「提交→驳回→再提交→通过→撤回」由 `.tmp/verify/g16-flow.sh` 在真实后端上覆盖。
  */
-const USERNAME = process.env.E2E_USERNAME ?? "admin";
-const PASSWORD = process.env.E2E_PASSWORD ?? "";
+const USERNAME = process.env.E2E_USERNAME ?? process.env.BIS_ADMIN_USERNAME ?? "admin";
+const PASSWORD = process.env.E2E_PASSWORD ?? process.env.BIS_ADMIN_PASSWORD ?? "";
 const BASE_URL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${process.env.E2E_PORT ?? 8848}`;
 
 async function json<T>(response: Awaited<ReturnType<APIRequestContext["post"]>>): Promise<T> {

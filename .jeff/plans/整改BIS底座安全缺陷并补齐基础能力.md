@@ -168,7 +168,7 @@
   - 验收：`pnpm test:e2e` 通过；固定视口截图存入 `.tmp/final-shots/`。
   - 提交：`style: 修复列表与表单体验并重做工作台`
   - 依赖：G18
-- [ ] G20 冒烟扩展与生产构建
+- [x] G20 冒烟扩展与生产构建
   - 开发：`e2e/` 增加各模块增删改与报告流转用例；支持 `E2E_BASE_URL` 指向 `vite preview` 的生产构建。
   - 验收：`pnpm test:e2e` 在 dev 与 preview 两种模式下均通过。
   - 提交：`test: 增加业务流程冒烟`

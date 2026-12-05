@@ -27,7 +27,11 @@ export default defineConfig({
   // 冒烟自行拉起前端开发服务（/api 已代理到 127.0.0.1:8080），跑完自动关闭；
   // 已有服务在跑时直接复用（reuseExistingServer）
   webServer: {
-    command: "pnpm dev",
+    // E2E_SERVER=preview 时用生产构建预览（先 pnpm build）
+    command:
+      process.env.E2E_SERVER === "preview"
+        ? `pnpm preview --port ${PORT} --strictPort`
+        : "pnpm dev",
     url: baseURL,
     reuseExistingServer: true,
     timeout: 180_000,
