@@ -148,7 +148,7 @@
   - 验收：`./mvnw -q test` 通过，含状态机与并发审核用例；`./mvnw -q -Pdm-it verify` 通过。
   - 提交：`feat: 通用审核工作流引擎`
   - 依赖：G14
-- [ ] G16 检验报告示例模块
+- [x] G16 检验报告示例模块
   - 开发：新增 `bis-module-lab-sample`（V15 `LAB_APPLY/LAB_REPORT/LAB_REPORT_ITEM`），实现 `lab_report` 的 `FlowBizHandler`；报告工作台页支持录入、提交审核、通过、驳回、批量审核、查看流转记录；README 标注为可删除示例。
   - 验收：`pnpm test:e2e` 新增报告流转用例通过；`.tmp/verify/g16-flow.sh` 走通提交→驳回→再提交→审核通过→撤回。
   - 提交：`feat: 检验报告审核示例模块`

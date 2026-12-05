@@ -14,6 +14,14 @@ public interface FlowBizHandler {
     String bizType();
 
     /**
+     * 单据所属医院。
+     *
+     * <p>流程实例的医院取业务单据的医院，而不是发起人的默认医院：超级管理员没有绑定医院时也能提交，
+     * 且跨院代办的单据会落在正确的医院范围里。
+     */
+    Long hospitalId(String bizId);
+
+    /**
      * 提交前的业务校验（例如报告必须已录入、状态必须是草稿）。
      *
      * @param bizId      业务单据 ID

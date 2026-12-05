@@ -71,6 +71,7 @@ class FlowServiceImplTest {
     void setUp() {
         // 构造时按 bizType 建索引，必须先打桩
         lenient().when(handler.bizType()).thenReturn(BIZ_TYPE);
+        lenient().when(handler.hospitalId(BIZ_ID)).thenReturn(HOSPITAL);
         service = new FlowServiceImpl(definitionMapper, nodeMapper, instanceMapper, taskMapper,
                 currentUserService, roleMapper, userRoleMapper, userMapper, List.of(handler));
         lenient().when(currentUserService.requireCurrentUser())

@@ -161,7 +161,11 @@ public class FlowServiceImpl implements FlowService {
             throw new BizException(ErrorCode.CONFLICT, "该单据已在审核中，请勿重复提交");
         }
         LoginUser user = currentUserService.requireCurrentUser();
-        handler.validateSubmit(bizId, user.getDefaultHospitalId());
+        Long hospitalId = handler.hospitalId(bizId);
+        if (hospitalId == null) {
+            throw new BizException(ErrorCode.CONFLICT, "业务单据未提供所属医院，无法提交审核");
+        }
+        handler.validateSubmit(bizId, hospitalId);
         List<WfNodeDO> nodes = nodesOf(definition.getId());
         if (nodes.isEmpty()) {
             throw new BizException(ErrorCode.CONFLICT, "流程未配置节点，无法提交");
@@ -171,7 +175,7 @@ public class FlowServiceImpl implements FlowService {
         instance.setBizType(bizType);
         instance.setBizId(bizId);
         instance.setDefinitionId(definition.getId());
-        instance.setHospitalId(user.getDefaultHospitalId());
+        instance.setHospitalId(hospitalId);
         instance.setTitle(handler.title(bizId));
         instance.setStatus(FlowConstants.INSTANCE_RUNNING);
         instance.setCurrentSeq(first.getSeqNo());
