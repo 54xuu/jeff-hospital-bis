@@ -1,6 +1,7 @@
 package com.jeff.bis.system.security;
 
 import com.jeff.bis.framework.security.BisSecurityFilterRegistrar;
+import com.jeff.bis.framework.store.OnlineSessionRegistry;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.stereotype.Component;
@@ -12,13 +13,17 @@ import org.springframework.stereotype.Component;
 public class RefreshLoginUserFilterRegistrar implements BisSecurityFilterRegistrar {
 
     private final SecuritySnapshotService securitySnapshotService;
+    private final OnlineSessionRegistry onlineSessionRegistry;
 
-    public RefreshLoginUserFilterRegistrar(SecuritySnapshotService securitySnapshotService) {
+    public RefreshLoginUserFilterRegistrar(SecuritySnapshotService securitySnapshotService,
+                                           OnlineSessionRegistry onlineSessionRegistry) {
         this.securitySnapshotService = securitySnapshotService;
+        this.onlineSessionRegistry = onlineSessionRegistry;
     }
 
     @Override
     public void register(HttpSecurity http) {
-        http.addFilterAfter(new RefreshLoginUserFilter(securitySnapshotService), SecurityContextHolderFilter.class);
+        http.addFilterAfter(new RefreshLoginUserFilter(securitySnapshotService, onlineSessionRegistry),
+                SecurityContextHolderFilter.class);
     }
 }

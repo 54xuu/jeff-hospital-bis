@@ -98,7 +98,7 @@
   - 验收：`.tmp/verify/g5-session.sh` 在 `BIS_SESSION_TIMEOUT=1m` 的临时实例上断言登录后 40 秒、80 秒访问 `/me` 为 200，150 秒后为 401，且 Cookie 名为 `<APP_KEY>_SESSION`。
   - 提交：`fix: 应用命名空间可配置并保证会话滑动过期`
   - 依赖：G4
-- [ ] G6 Redis 可选
+- [x] G6 Redis 可选
   - 开发：新增 `BIS_STORE_TYPE`。会话（`MapSessionRepository`）、登录锁定、缓存、会话登记各提供 redis 与 memory 两套实现；`RequiredEnvironmentConfiguration`、`StartupSelfCheck`、`.env.example`、部署文档按类型条件化。
   - 验收：`BIS_STORE_TYPE=memory` 且不配 Redis 口令可启动并登录，`pnpm test:e2e` 通过；切回 redis 后回归通过。
   - 提交：`feat: Redis 改为可选并增加内存实现`

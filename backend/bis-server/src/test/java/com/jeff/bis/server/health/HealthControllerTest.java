@@ -2,11 +2,13 @@ package com.jeff.bis.server.health;
 
 import com.jeff.bis.framework.common.ApiResponse;
 import com.jeff.bis.framework.migration.SchemaVersionRepository;
+import com.jeff.bis.framework.store.BisStoreProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.connection.RedisCommands;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -18,10 +20,12 @@ import java.sql.Connection;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * 健康检查单元测试：匿名端点只返回 status，依赖细节只在需登录的 details 中返回。
+ * 健康检查单元测试：匿名端点只返回 status，依赖细节只在需登录的 details 中返回；
+ * 内存模式不探测 Redis，也不返回 redis 字段。
  */
 @ExtendWith(MockitoExtension.class)
 class HealthControllerTest {
@@ -33,7 +37,10 @@ class HealthControllerTest {
     private Connection connection;
 
     @Mock
-    private RedisConnectionFactory redisConnectionFactory;
+    private ObjectProvider<RedisConnectionFactory> redisConnectionFactory;
+
+    @Mock
+    private RedisConnectionFactory factory;
 
     @Mock
     private RedisConnection redisConnection;
@@ -44,15 +51,19 @@ class HealthControllerTest {
     @Mock
     private SchemaVersionRepository schemaVersionRepository;
 
+    private BisStoreProperties storeProperties;
+
     private HealthController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new HealthController(dataSource, redisConnectionFactory, schemaVersionRepository);
+        storeProperties = new BisStoreProperties();
+        controller = new HealthController(dataSource, redisConnectionFactory, storeProperties, schemaVersionRepository);
     }
 
     @Test
     void anonymousHealthOnlyExposesStatus() throws Exception {
+        useRedisMode();
         stubDatabase(true);
         stubRedis("PONG");
 
@@ -77,7 +88,8 @@ class HealthControllerTest {
     }
 
     @Test
-    void detailsExposeDependencyStates() throws Exception {
+    void detailsExposeDependencyStatesInRedisMode() throws Exception {
+        useRedisMode();
         stubDatabase(true);
         stubRedis("PONG");
         when(schemaVersionRepository.findApplied(connection)).thenReturn(Map.of());
@@ -88,9 +100,42 @@ class HealthControllerTest {
         assertThat(response.getBody()).isNotNull();
         Map<String, Object> data = response.getBody().getData();
         assertThat(data.get("status")).isEqualTo("UP");
+        assertThat(data.get("store")).isEqualTo("redis");
         assertThat(data.get("database")).isEqualTo("UP");
         assertThat(data.get("redis")).isEqualTo("UP");
         assertThat(data).containsKeys("application", "schemaVersion", "timestamp");
+    }
+
+    @Test
+    void redisModeIsDownWhenConnectionFactoryIsMissing() throws Exception {
+        useRedisMode();
+        stubDatabase(true);
+        when(redisConnectionFactory.getIfAvailable()).thenReturn(null);
+
+        assertThat(controller.health().getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    @Test
+    void memoryModeSkipsRedisAndOmitsRedisField() throws Exception {
+        storeProperties.setType(BisStoreProperties.MEMORY);
+        stubDatabase(true);
+        when(schemaVersionRepository.findApplied(connection)).thenReturn(Map.of());
+
+        ResponseEntity<ApiResponse<Map<String, Object>>> response = controller.details();
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        Map<String, Object> data = response.getBody().getData();
+        assertThat(data.get("status")).isEqualTo("UP");
+        assertThat(data.get("store")).isEqualTo("memory");
+        assertThat(data.get("database")).isEqualTo("UP");
+        assertThat(data).doesNotContainKey("redis");
+        assertThat(controller.health().getStatusCode()).isEqualTo(HttpStatus.OK);
+        verifyNoInteractions(factory);
+    }
+
+    private void useRedisMode() {
+        when(redisConnectionFactory.getIfAvailable()).thenReturn(factory);
     }
 
     private void stubDatabase(boolean valid) throws Exception {
@@ -99,7 +144,7 @@ class HealthControllerTest {
     }
 
     private void stubRedis(String ping) {
-        when(redisConnectionFactory.getConnection()).thenReturn(redisConnection);
+        when(factory.getConnection()).thenReturn(redisConnection);
         when(redisConnection.commands()).thenReturn(redisCommands);
         when(redisCommands.ping()).thenReturn(ping);
     }

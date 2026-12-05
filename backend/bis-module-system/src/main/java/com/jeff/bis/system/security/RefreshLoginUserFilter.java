@@ -1,6 +1,7 @@
 package com.jeff.bis.system.security;
 
 import com.jeff.bis.framework.common.BizException;
+import com.jeff.bis.framework.store.OnlineSessionRegistry;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,9 +29,12 @@ public class RefreshLoginUserFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(RefreshLoginUserFilter.class);
 
     private final SecuritySnapshotService securitySnapshotService;
+    private final OnlineSessionRegistry onlineSessionRegistry;
 
-    public RefreshLoginUserFilter(SecuritySnapshotService securitySnapshotService) {
+    public RefreshLoginUserFilter(SecuritySnapshotService securitySnapshotService,
+                                  OnlineSessionRegistry onlineSessionRegistry) {
         this.securitySnapshotService = securitySnapshotService;
+        this.onlineSessionRegistry = onlineSessionRegistry;
     }
 
     @Override
@@ -50,6 +54,7 @@ public class RefreshLoginUserFilter extends OncePerRequestFilter {
                 SecurityContextHolder.clearContext();
                 HttpSession session = request.getSession(false);
                 if (session != null) {
+                    onlineSessionRegistry.remove(session.getId());
                     session.invalidate();
                 }
             }

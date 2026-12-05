@@ -3,6 +3,7 @@ package com.jeff.bis.system.service.impl;
 import com.jeff.bis.framework.audit.AuditRecord;
 import com.jeff.bis.framework.common.BizException;
 import com.jeff.bis.framework.common.ErrorCode;
+import com.jeff.bis.framework.store.OnlineSessionRegistry;
 import com.jeff.bis.system.entity.SysUserDO;
 import com.jeff.bis.system.mapper.SysUserMapper;
 import com.jeff.bis.system.security.CurrentUserService;
@@ -67,6 +68,8 @@ class AuthServiceImplTest {
     private SecurityContextRepository securityContextRepository;
     @Mock
     private ObjectProvider<HospitalInfoProvider> hospitalInfoProvider;
+    @Mock
+    private OnlineSessionRegistry onlineSessionRegistry;
 
     private AuthServiceImpl authService;
     private SysUserDO user;
@@ -74,7 +77,8 @@ class AuthServiceImplTest {
     @BeforeEach
     void setUp() {
         authService = new AuthServiceImpl(userMapper, PASSWORD_ENCODER, loginLockService, securitySnapshotService,
-                currentUserService, auditLogService, securityContextRepository, hospitalInfoProvider);
+                currentUserService, auditLogService, securityContextRepository, hospitalInfoProvider,
+                onlineSessionRegistry);
         user = new SysUserDO();
         user.setId(USER_ID);
         user.setUsername(USERNAME);
@@ -105,6 +109,8 @@ class AuthServiceImplTest {
         verify(loginLockService).clear(USERNAME);
         verify(auditLogService).record(USERNAME, "auth:login", "user", String.valueOf(USER_ID),
                 AuditRecord.AuditResult.SUCCESS, null);
+        // 登录成功后在在线会话登记中写入会话 ID 与用户信息
+        verify(onlineSessionRegistry).register(anyString(), eq(USER_ID), eq(USERNAME), eq("测试员"));
     }
 
     @Test
@@ -141,6 +147,7 @@ class AuthServiceImplTest {
         verify(auditLogService).record(USERNAME, "auth:login", "user", String.valueOf(USER_ID),
                 AuditRecord.AuditResult.FAILURE, "用户名或密码错误");
         verify(securityContextRepository, never()).saveContext(any(), any(), any());
+        verify(onlineSessionRegistry, never()).register(anyString(), any(), anyString(), anyString());
     }
 
     @Test
@@ -191,6 +198,7 @@ class AuthServiceImplTest {
         authService.logout(request);
 
         assertThat(session.isInvalid()).isTrue();
+        verify(onlineSessionRegistry).remove(session.getId());
     }
 
     private static LoginUser loginUser() {

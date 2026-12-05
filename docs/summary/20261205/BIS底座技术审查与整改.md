@@ -2,7 +2,7 @@
 
 - 日期：2026-12-05
 - 关联提交或计划：`.jeff/plans/整改BIS底座安全缺陷并补齐基础能力.md`（26 个目标，逐个提交，提交尾注带计划路径）
-- 状态：进行中（已完成 G1～G5；其余目标按依赖顺序推进，进度以计划文件的勾选框为准）
+- 状态：进行中（已完成 G1～G6；其余目标按依赖顺序推进，进度以计划文件的勾选框为准）
 - 未决事项：
   - G24 Windows 交付工具链需用户在 Windows Server 上实测确认，确认前保持未完成
   - G26 Logo 定稿与界面截图需用户确认，确认前保持未完成
@@ -39,7 +39,7 @@ flowchart LR
 | G3 | 审计表最小权限 | 已完成 | [安全篇](BIS底座技术审查与整改-安全篇-G1-G3.md) |
 | G4 | 工程整理（迁移归位、表改名、删重复端点） | 已完成 | [工程篇](BIS底座技术审查与整改-工程篇-G4-G5.md) |
 | G5 | 命名空间与会话过期 | 已完成 | [工程篇](BIS底座技术审查与整改-工程篇-G4-G5.md) |
-| G6 | Redis 可选 | 未开始 | — |
+| G6 | Redis 可选 | 已完成 | [底座篇](BIS底座技术审查与整改-底座篇-G6-G8.md) |
 | G7 | 授权快照缓存 | 未开始 | — |
 | G8 | 自动隔离与达梦集成测试 | 未开始 | — |
 | G9 | 审计增强与异常处理 | 未开始 | — |
@@ -63,7 +63,7 @@ flowchart LR
 
 ## 后续任务必读的约定
 
-从前五个目标沉淀下来、会影响后续所有开发的规则：
+从前六个目标沉淀下来、会影响后续所有开发的规则：
 
 **数据库与迁移**
 
@@ -79,10 +79,13 @@ flowchart LR
 - 写入类操作统一调用 `requireActiveHospital`，读取用 `assertHospitalAccess`。
 - 服务端校验是唯一安全边界；前端隐藏按钮只是为了体验。
 
-**命名空间**
+**命名空间与存储**
 
 - Redis 键一律以 `BisAppProperties.redisNamespace()` 为前缀；浏览器本地存储键一律以 `appKey()` 为前缀。
 - 后端新增环境变量时同步 `deploy/run-backend.sh` 的 `APP_VARS`。
+- 存储类型由 `BIS_STORE_TYPE` 决定（`redis` 默认，`memory` 仅单实例）。需要保存的小状态（计数、登记）一律走 `KeyValueStore`，不得直接注入 `RedisTemplate`；纯本地缓存直接用 Caffeine。
+- 自定义会话仓库必须配 `@EnableSpringHttpSession`，Boot 4 不会代为注册会话过滤器。
+- 多个配置档并存时后激活的覆盖先激活的；条件性设置用 `spring.config.activate.on-profile` 表达式，不依赖书写顺序。Redis 专属配置放 `application-network.yaml` 第二段（`network & !store-memory`）。
 
 **达梦实测约束**
 
@@ -93,4 +96,5 @@ flowchart LR
 **本地验收方式**
 
 - 改后端后：`./mvnw -q clean package` → `.tmp/restart-backend.sh` 重启 8080 → 跑对应 `.tmp/verify/gN-*.sh`。
-- 已有验收脚本（均在 `.tmp/verify/`，不入库）：`g1-escalation.sh`、`g2-hospital.sh`、`g3-privilege.sh`、`g4-refactor.sh`、`g5-session.sh`，公共函数在 `lib.sh`。表结构或权限有改动时全部复跑。
+- 已有验收脚本（均在 `.tmp/verify/`，不入库）：`g1-escalation.sh`、`g2-hospital.sh`、`g3-privilege.sh`、`g4-refactor.sh`、`g5-session.sh`、`g6-store.sh`（约 10 分钟，会把 8080 临时换成内存模式，结束时恢复），公共函数在 `lib.sh`。表结构、权限或存储、会话相关代码有改动时全部复跑。
+- 「配置到底生效没有」用探针脚本 `g6-probe.sh` / `g6-probe-redis.sh` 的做法：临时实例放开 actuator `env` 端点后读取实际取值与来源。

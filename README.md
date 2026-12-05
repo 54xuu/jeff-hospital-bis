@@ -21,7 +21,7 @@ BIS 自身也是一个可运行的完整系统（网络版），可直接用于�
 | 科室管理 | 科室主数据（所属医院、院内唯一编码、名称、类型、上级科室、负责人），树形列表、增删改、启用停用、逻辑删除、上级科室防环 |
 | 患者管理 | 患者主数据（所属医院、患者编号、姓名、性别、出生日期、证件类型与证件号、手机号、地址、医保号），分页、条件查询、增删改、详情、逻辑删除、敏感字段列表脱敏 |
 
-安全基线：密码 BCrypt 哈希；会话存 Redis、前端 Cookie（HttpOnly、SameSite），不把 token 写入 localStorage；服务端权限码校验（`@PreAuthorize`）是唯一安全边界；登录失败锁定并返回具体原因；患者数据的查看 / 修改 / 删除与权限变更均写审计。
+安全基线：密码 BCrypt 哈希；会话存 Redis（单机部署可用 `BIS_STORE_TYPE=memory` 改存进程内存）、前端 Cookie（HttpOnly、SameSite），不把 token 写入 localStorage；服务端权限码校验（`@PreAuthorize`）是唯一安全边界；登录失败锁定并返回具体原因；患者数据的查看 / 修改 / 删除与权限变更均写审计。
 
 医院是全系统顶层维度：科室、患者等业务表携带 `hospital_id`，服务端按用户授权医院过滤。
 
@@ -31,10 +31,10 @@ BIS 自身也是一个可运行的完整系统（网络版），可直接用于�
 | --- | --- | --- |
 | 语言 | Java | 17（`maven.compiler.release=17`，本机 JDK 21 编译运行） |
 | 框架 | Spring Boot | 4.1.3（锁定，禁止 SNAPSHOT） |
-| 安全 | Spring Security + Spring Session Data Redis | 随 BOM（Security 7.1.3、Session 4.1.2） |
+| 安全 | Spring Security + Spring Session（Redis 或进程内存） | 随 BOM（Security 7.1.3、Session 4.1.2） |
 | ORM | MyBatis-Plus（`mybatis-plus-spring-boot4-starter`） | 3.5.18 |
 | 数据库 | 达梦 DM8，驱动 `com.dameng:DmJdbcDriver18` | 驱动 8.1.3.140；实例 8.1.2.128 |
-| 会话 / 缓存 | Redis | 7.4-alpine |
+| 会话 / 缓存 | Redis（可选，默认）；进程内缓存 Caffeine（内存模式与本地缓存） | Redis 7.4-alpine；Caffeine 随 BOM |
 | 构建 | Maven Wrapper（`backend/mvnw`） | Maven 3.9.9 |
 | 前端基座 | vue-pure-admin | 7.0.0 |
 | 前端 | Vue 3 + TypeScript + Vite + Element Plus | 随模板锁定 |
@@ -70,6 +70,8 @@ groupId `com.jeff.bis`，包名 `com.jeff.bis.<module>`。
 
 ### 1. 起达梦与 Redis
 
+默认使用 Redis 保存会话。小规模单机部署可不装 Redis：在 `deploy/.env` 设置 `BIS_STORE_TYPE=memory`，后端只需要 JDK 与达梦（见 `deploy/README.md` 第 5 节「存储类型」）。
+
 ```bash
 cd deploy
 cp .env.example .env        # 填入自己的口令，.env 不提交仓库
@@ -99,7 +101,7 @@ cd .. && deploy/run-backend.sh
 
 `run-backend.sh` 只把 `deploy/.env` 中应用运行所需的变量导出给后端进程，SYSDBA 口令不会进入后端环境；详见 `deploy/README.md`。
 
-启动自检覆盖数据库连通、迁移状态与 Redis 连通。
+启动自检覆盖数据库连通、迁移状态与 Redis 连通（`memory` 模式不校验 Redis）。
 
 ### 4. 起前端（8848）
 
@@ -185,7 +187,7 @@ pnpm test:e2e    # 冒烟：登录 + 全部菜单路由，无控制台错误、�
 
 ```bash
 cd backend
-./mvnw test      # 通过；启动自检覆盖数据库连通、迁移状态、Redis 连通
+./mvnw test      # 通过；启动自检覆盖数据库连通、迁移状态、Redis 连通（memory 模式不校验 Redis）
 ```
 
 视觉验收以固定视口截图加人工确认为准，不以代理指标替代。

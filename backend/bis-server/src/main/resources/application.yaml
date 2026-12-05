@@ -62,6 +62,13 @@ bis:
     # 同一浏览器域或同一 Redis 下部署多个系统时必须各不相同，并与前端 platform-config.json 的 AppKey 保持一致。
     # 只允许小写字母开头的 2～32 位小写字母、数字、下划线或中划线。
     key: ${BIS_APP_KEY:bis}
+  store:
+    # 存储类型：redis（默认）或 memory。
+    # memory 表示不依赖 Redis，会话、登录失败计数等保存在后端进程内存，只适用于单实例部署；
+    # 设置方式为环境变量 BIS_STORE_TYPE=memory（启动时会自动激活 store-memory 配置档以排除 Redis 自动配置）。
+    type: ${BIS_STORE_TYPE:redis}
+    # 进程内缓存最多保留的条目数（内存模式生效），防止无界增长
+    max-entries: ${BIS_STORE_MAX_ENTRIES:100000}
   security:
     # 骨架默认只放行健康检查（匿名只返回 status，不含依赖细节）；登录、登出接口由系统管理模块加入 permit-paths
     csrf-enabled: false
@@ -100,3 +107,24 @@ management:
   endpoint:
     health:
       show-details: never
+
+---
+# 内存模式（BIS_STORE_TYPE=memory，由启动入口自动激活本配置档）：
+# 不连接 Redis，会话、登录失败计数与缓存保存在后端进程内存。
+# Redis 模式专属的连接池与缓存设置在 application-network.yaml 中，用 network & !store-memory 排除了本模式。
+spring:
+  config:
+    activate:
+      on-profile: store-memory
+  autoconfigure:
+    exclude:
+      # 禁止 Spring Boot 生成默认内存用户；用户体系由系统管理模块提供
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+      # 内存模式不需要 Redis 连接；会话仓库由框架的 InMemorySessionRepository 提供
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration
+      - org.springframework.boot.session.data.redis.autoconfigure.SessionDataRedisAutoConfiguration
+  cache:
+    # 缓存改为进程内实现，上限与 TTL 沿用 Redis 模式的约定（最大 1000 条、写入后 10 分钟过期）
+    type: caffeine
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=10m

@@ -5,8 +5,10 @@ import com.jeff.bis.framework.migration.BisMigrationProperties;
 import com.jeff.bis.framework.migration.MigrationScript;
 import com.jeff.bis.framework.migration.MigrationScriptLoader;
 import com.jeff.bis.framework.migration.SchemaVersionRepository;
+import com.jeff.bis.framework.store.BisStoreProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -19,7 +21,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 启动自检：数据库连通、迁移状态、Redis 连通。任一项失败即启动失败并给出中文错误。
+ * 启动自检：数据库连通、迁移状态，以及 Redis 模式下的 Redis 连通。任一项失败即启动失败并给出中文错误。
+ *
+ * <p>内存模式（{@code BIS_STORE_TYPE=memory}）不校验 Redis。
  *
  * <p>在全部单例就绪后、Web 容器接收请求前执行。
  */
@@ -30,18 +34,21 @@ public class StartupSelfCheck implements SmartInitializingSingleton {
     private static final int VALIDATION_TIMEOUT_SECONDS = 5;
 
     private final DataSource dataSource;
-    private final RedisConnectionFactory redisConnectionFactory;
+    private final ObjectProvider<RedisConnectionFactory> redisConnectionFactory;
+    private final BisStoreProperties storeProperties;
     private final BisMigrationProperties migrationProperties;
     private final MigrationScriptLoader migrationScriptLoader;
     private final SchemaVersionRepository schemaVersionRepository;
 
     public StartupSelfCheck(DataSource dataSource,
-                            RedisConnectionFactory redisConnectionFactory,
+                            ObjectProvider<RedisConnectionFactory> redisConnectionFactory,
+                            BisStoreProperties storeProperties,
                             BisMigrationProperties migrationProperties,
                             MigrationScriptLoader migrationScriptLoader,
                             SchemaVersionRepository schemaVersionRepository) {
         this.dataSource = dataSource;
         this.redisConnectionFactory = redisConnectionFactory;
+        this.storeProperties = storeProperties;
         this.migrationProperties = migrationProperties;
         this.migrationScriptLoader = migrationScriptLoader;
         this.schemaVersionRepository = schemaVersionRepository;
@@ -51,8 +58,12 @@ public class StartupSelfCheck implements SmartInitializingSingleton {
     public void afterSingletonsInstantiated() {
         checkDatabase();
         checkMigrationStatus();
-        checkRedis();
-        log.info("启动自检通过：数据库连通、迁移状态一致、Redis 连通");
+        if (storeProperties.isRedis()) {
+            checkRedis();
+            log.info("启动自检通过：数据库连通、迁移状态一致、Redis 连通");
+        } else {
+            log.info("启动自检通过：数据库连通、迁移状态一致；当前为内存存储模式，未校验 Redis");
+        }
     }
 
     private void checkDatabase() {
@@ -88,7 +99,12 @@ public class StartupSelfCheck implements SmartInitializingSingleton {
     }
 
     private void checkRedis() {
-        try (RedisConnection connection = redisConnectionFactory.getConnection()) {
+        RedisConnectionFactory factory = redisConnectionFactory.getIfAvailable();
+        if (factory == null) {
+            throw new IllegalStateException("启动自检失败：存储类型为 redis，但没有装配 Redis 连接工厂。"
+                    + "请检查是否误排除了 Redis 自动配置，或改用 BIS_STORE_TYPE=memory。");
+        }
+        try (RedisConnection connection = factory.getConnection()) {
             String pong = connection.commands().ping();
             if (pong == null) {
                 throw new IllegalStateException("启动自检失败：Redis PING 无响应。");

@@ -101,5 +101,6 @@
 - 本地达梦与 Redis 由 `deploy/docker-compose.yml` 管理：容器 `bis-dm8`（`xuxuclassmate/dameng:20251203`）与 `bis-redis`，均挂命名卷（`jeff-hospital-bis_bis_dm_data` / `_bis_dm_log` / `_bis_redis_data`），端口只绑 `127.0.0.1`，数据持久。
 - 业务模式 `BIS`，属主为迁移账号 `BIS_MIG`；应用账号 `BIS_APP` 仅 `CREATE SESSION` + 逐表 DML；实例 `COMPATIBLE_MODE=0`（达梦原生模式）。
 - 口令只在 `deploy/.env`（被忽略），仓库只提交 `deploy/.env.example`；后端启动需要先加载这些环境变量。
+- 存储类型由 `BIS_STORE_TYPE` 决定：`redis`（默认）或 `memory`（仅单实例，只需 JDK 与达梦，后端重启后会话失效）。必须用环境变量开启；业务代码需要保存的小状态（计数、登记）一律走框架的 `KeyValueStore`，不得直接注入 `RedisTemplate`。`application-network.yaml` 第二段为 Redis 专属配置（`network & !store-memory`）。
 - 旧容器 `jeff-bis-dm8`（无数据卷）已按用户确认在 `dexp` 备份后删除；`jeff-bis-redis` 已停止未删除。备份与恢复方式见 `deploy/README.md`。
 - 任何脚本都不得自动删除或重建容器、不得删除业务数据；破坏性操作需用户确认。

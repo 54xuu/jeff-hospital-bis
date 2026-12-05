@@ -1,6 +1,9 @@
 # 网络版运行参数（达梦 + 服务器 + 浏览器多终端）。
 # 约定：每项都有上限并可用环境变量覆盖；本文件不写任何口令。
 # 上限说明：Web 线程 ≤ 200、连接池 ≤ 20、会话超时 ≤ 8h、缓存 TTL ≤ 1h，超出请先评估再改。
+#
+# 本文件分两段：第一段是与存储类型无关的通用参数；第二段只在 Redis 模式生效，
+# 内存模式（store-memory 配置档）不加载，其缓存与超时设置见 application.yaml 的 store-memory 段。
 server:
   tomcat:
     threads:
@@ -25,6 +28,14 @@ spring:
       keepalive-time: ${BIS_DB_KEEPALIVE_TIME:300000}
       connection-timeout: ${BIS_DB_CONNECT_TIMEOUT:10000}
       validation-timeout: ${BIS_DB_VALIDATION_TIMEOUT:3000}
+---
+# 仅 Redis 模式生效（BIS_STORE_TYPE=redis 或未设置）。
+# 配置档有先后，后激活的 network 会覆盖先激活的 store-memory 中的同名配置，
+# 因此这里必须用表达式把内存模式排除，而不是指望 store-memory 里的设置盖过本段。
+spring:
+  config:
+    activate:
+      on-profile: "network & !store-memory"
   data:
     redis:
       timeout: ${BIS_REDIS_TIMEOUT:3s}

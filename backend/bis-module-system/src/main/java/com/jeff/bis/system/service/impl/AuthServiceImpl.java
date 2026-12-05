@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.jeff.bis.framework.audit.AuditRecord;
 import com.jeff.bis.framework.common.BizException;
 import com.jeff.bis.framework.common.ErrorCode;
+import com.jeff.bis.framework.store.OnlineSessionRegistry;
 import com.jeff.bis.system.constant.SystemPermissions;
 import com.jeff.bis.system.entity.SysUserDO;
 import com.jeff.bis.system.mapper.SysUserMapper;
@@ -33,7 +34,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 认证实现：口令 BCrypt 校验、失败锁定、Redis 会话与登录审计。
+ * 认证实现：密码 BCrypt 校验、失败锁定、会话（Redis 或进程内存，由 {@code BIS_STORE_TYPE} 决定）与登录审计。
  */
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -53,6 +54,7 @@ public class AuthServiceImpl implements AuthService {
     private final AuditLogService auditLogService;
     private final SecurityContextRepository securityContextRepository;
     private final ObjectProvider<HospitalInfoProvider> hospitalInfoProvider;
+    private final OnlineSessionRegistry onlineSessionRegistry;
 
     public AuthServiceImpl(SysUserMapper userMapper,
                            PasswordEncoder passwordEncoder,
@@ -61,7 +63,8 @@ public class AuthServiceImpl implements AuthService {
                            CurrentUserService currentUserService,
                            AuditLogService auditLogService,
                            SecurityContextRepository securityContextRepository,
-                           ObjectProvider<HospitalInfoProvider> hospitalInfoProvider) {
+                           ObjectProvider<HospitalInfoProvider> hospitalInfoProvider,
+                           OnlineSessionRegistry onlineSessionRegistry) {
         this.userMapper = userMapper;
         this.passwordEncoder = passwordEncoder;
         this.loginLockService = loginLockService;
@@ -70,6 +73,7 @@ public class AuthServiceImpl implements AuthService {
         this.auditLogService = auditLogService;
         this.securityContextRepository = securityContextRepository;
         this.hospitalInfoProvider = hospitalInfoProvider;
+        this.onlineSessionRegistry = onlineSessionRegistry;
     }
 
     @Override
@@ -109,6 +113,7 @@ public class AuthServiceImpl implements AuthService {
     public void logout(HttpServletRequest httpRequest) {
         HttpSession session = httpRequest.getSession(false);
         if (session != null) {
+            onlineSessionRegistry.remove(session.getId());
             session.invalidate();
         }
         SecurityContextHolder.clearContext();
@@ -125,6 +130,8 @@ public class AuthServiceImpl implements AuthService {
                 loginUser, null, loginUser.getAuthorities()));
         SecurityContextHolder.setContext(context);
         securityContextRepository.saveContext(context, request, response);
+        onlineSessionRegistry.register(request.getSession(false).getId(), loginUser.getUserId(),
+                loginUser.getUsername(), loginUser.getDisplayName());
     }
 
     private String resolveFailureMessage(String username, String defaultMessage) {

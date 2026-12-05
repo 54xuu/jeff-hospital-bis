@@ -1,7 +1,7 @@
 package com.jeff.bis.system.service;
 
 /**
- * 登录失败锁定：失败计数与锁定状态存 Redis。
+ * 登录失败锁定：失败计数与锁定状态存放在键值存储（Redis 或进程内存，由 {@code BIS_STORE_TYPE} 决定）。
  */
 public interface LoginLockService {
 

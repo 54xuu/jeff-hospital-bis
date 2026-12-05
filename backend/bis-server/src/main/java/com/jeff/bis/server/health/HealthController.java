@@ -3,6 +3,8 @@ package com.jeff.bis.server.health;
 import com.jeff.bis.framework.common.ApiResponse;
 import com.jeff.bis.framework.migration.MigrationScriptLoader;
 import com.jeff.bis.framework.migration.SchemaVersionRepository;
+import com.jeff.bis.framework.store.BisStoreProperties;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.http.HttpStatus;
@@ -25,7 +27,7 @@ import java.util.Map;
  * <ul>
  *   <li>{@code GET /api/health}：匿名可访问，供负载均衡与监控探活，只返回 {@code status}，
  *       不暴露数据库、缓存、迁移版本等依赖细节；任一依赖不可用时返回 HTTP 503；</li>
- *   <li>{@code GET /api/health/details}：需登录，返回各依赖状态与最新迁移版本，供运维排障。</li>
+ *   <li>{@code GET /api/health/details}：需登录，返回存储类型、各依赖状态与最新迁移版本，供运维排障。</li>
  * </ul>
  */
 @RestController
@@ -36,14 +38,17 @@ public class HealthController {
     private static final String DOWN = "DOWN";
 
     private final DataSource dataSource;
-    private final RedisConnectionFactory redisConnectionFactory;
+    private final ObjectProvider<RedisConnectionFactory> redisConnectionFactory;
+    private final BisStoreProperties storeProperties;
     private final SchemaVersionRepository schemaVersionRepository;
 
     public HealthController(DataSource dataSource,
-                            RedisConnectionFactory redisConnectionFactory,
+                            ObjectProvider<RedisConnectionFactory> redisConnectionFactory,
+                            BisStoreProperties storeProperties,
                             SchemaVersionRepository schemaVersionRepository) {
         this.dataSource = dataSource;
         this.redisConnectionFactory = redisConnectionFactory;
+        this.storeProperties = storeProperties;
         this.schemaVersionRepository = schemaVersionRepository;
     }
 
@@ -61,12 +66,16 @@ public class HealthController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> details() {
         String database = checkDatabase();
         String redis = checkRedis();
-        boolean up = UP.equals(database) && UP.equals(redis);
+        boolean up = UP.equals(database) && redisCheckedOrUp(redis);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("status", up ? UP : DOWN);
         data.put("application", "bis-server");
+        data.put("store", storeProperties.getType());
         data.put("database", database);
-        data.put("redis", redis);
+        // 内存模式没有 Redis，不返回该字段
+        if (storeProperties.isRedis()) {
+            data.put("redis", redis);
+        }
         data.put("schemaVersion", latestSchemaVersion());
         data.put("timestamp", LocalDateTime.now().toString());
         HttpStatus status = up ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE;
@@ -74,7 +83,14 @@ public class HealthController {
     }
 
     private boolean isUp() {
-        return UP.equals(checkDatabase()) && UP.equals(checkRedis());
+        return UP.equals(checkDatabase()) && redisCheckedOrUp(checkRedis());
+    }
+
+    /**
+     * 内存模式不使用 Redis（{@code redis} 为 {@code null}）时视为通过。
+     */
+    private boolean redisCheckedOrUp(String redis) {
+        return storeProperties.isRedis() ? UP.equals(redis) : true;
     }
 
     private String checkDatabase() {
@@ -85,8 +101,18 @@ public class HealthController {
         }
     }
 
+    /**
+     * Redis 连通状态；内存模式返回 {@code null} 表示不适用。
+     */
     private String checkRedis() {
-        try (RedisConnection connection = redisConnectionFactory.getConnection()) {
+        if (!storeProperties.isRedis()) {
+            return null;
+        }
+        RedisConnectionFactory factory = redisConnectionFactory.getIfAvailable();
+        if (factory == null) {
+            return DOWN;
+        }
+        try (RedisConnection connection = factory.getConnection()) {
             return connection.commands().ping() == null ? DOWN : UP;
         } catch (Exception ex) {
             return DOWN;

@@ -1,6 +1,7 @@
-# BIS 部署说明（达梦 DM8 + Redis）
+# BIS 部署说明（达梦 DM8 + 可选 Redis）
 
 本目录提供本地可重复部署：达梦 DM8 与 Redis 容器、数据卷持久化、口令外置、库账号初始化脚本。
+Redis 默认启用；小规模单机部署可以把存储类型设为 `memory`，此时只需要 JDK 与达梦（见第 5 节「存储类型」）。
 
 ```
 deploy/
@@ -141,11 +142,37 @@ cp .env.example .env
 | `BIS_DB_SYSAUDITOR_PASSWORD` | 达梦 SYSAUDITOR 口令（compose 强制要求） |
 | `BIS_APP_USER` / `BIS_APP_PASSWORD` | 应用运行账号，固定 `BIS_APP`，仅 DML |
 | `BIS_MIG_USER` / `BIS_MIG_PASSWORD` | 迁移账号，固定 `BIS_MIG`，可 DDL |
-| `BIS_REDIS_HOST` / `BIS_REDIS_PORT` / `BIS_REDIS_PASSWORD` / `BIS_REDIS_DATABASE` | Redis 连接与库号 |
+| `BIS_STORE_TYPE` | 存储类型，`redis`（默认）或 `memory`，可选。必须用环境变量设置，见下方「存储类型」 |
+| `BIS_STORE_MAX_ENTRIES` | 内存模式下进程内缓存最多保留的条目数，默认 `100000`，可选 |
+| `BIS_REDIS_HOST` / `BIS_REDIS_PORT` / `BIS_REDIS_PASSWORD` / `BIS_REDIS_DATABASE` | Redis 连接与库号，仅 `BIS_STORE_TYPE=redis` 时需要 |
 | `BIS_ADMIN_USERNAME` / `BIS_ADMIN_PASSWORD` | 后端首次启动初始化管理员用 |
 | `BIS_APP_KEY` | 应用标识，默认 `bis`，可选。派生会话 Cookie 名（`<key>_SESSION`）与 Redis 键前缀（`<key>:…`）；同一浏览器域或同一 Redis 下部署多个系统时必须各不相同，并与 `web/public/platform-config.json` 的 `AppKey` 保持一致 |
 
 口令请只用大小写字母、数字与 `_`；**不要**使用 `&`、`$`、`'`、`"`、`` ` ``、`\` 与空格（compose 与 disql 的变量替换会受影响，`init-db.sh` 会直接报错拦截）。`.env` 已被 `.gitignore` 忽略，不要提交。
+
+### 存储类型：`redis` 与 `memory`
+
+| 项目 | `BIS_STORE_TYPE=redis`（默认） | `BIS_STORE_TYPE=memory` |
+| --- | --- | --- |
+| 会话、登录失败计数、在线会话登记 | 存 Redis | 存后端进程内存 |
+| 依赖 | JDK、达梦、Redis | 只要 JDK 与达梦 |
+| 多实例部署 | 支持，会话在 Redis 中共享 | 不支持，各实例会话互不可见 |
+| 后端重启 | 会话保留 | 全部会话失效，用户重新登录，失败计数清零 |
+| 必需的 Redis 变量 | `BIS_REDIS_PASSWORD`（其余有默认值） | 不需要，设了也不生效 |
+| 启动自检 | 数据库、迁移状态、Redis | 数据库、迁移状态 |
+
+```bash
+# 内存模式：在 deploy/.env 中设置，或启动时临时指定
+BIS_STORE_TYPE=memory deploy/run-backend.sh
+```
+
+注意事项：
+
+- 必须通过**环境变量** `BIS_STORE_TYPE=memory` 开启，不要改配置项 `bis.store.type`。启动入口读到该变量后会激活 `store-memory` 配置档，排除 Redis 自动配置；只改配置项时后端拒绝启动并给出中文提示。
+- 取值不区分大小写；其余取值（如 `mysql`）启动失败并提示「只能是 redis 或 memory」。
+- `redis` 模式缺少 `BIS_REDIS_PASSWORD` 时启动失败；`memory` 模式下 `run-backend.sh` 仍会导出 `BIS_REDIS_*`，但后端不连接 Redis。
+- 两种模式的会话超时、Cookie 名（`<BIS_APP_KEY>_SESSION`）与滑动过期规则完全一致；两种模式都经由 Spring Session 过滤器处理会话，内存模式只是把会话仓库换成了进程内实现。
+- `application-network.yaml` 分两段：第一段是与存储类型无关的运行参数；第二段是 Redis 专属的连接池、会话与缓存设置，激活条件为 `network & !store-memory`。给 Redis 增加专属配置时放到第二段。配置档有先后（`store-memory` 先、`network` 后），同名配置后者生效，因此不能指望 `store-memory` 段盖过整个 `network` 文件。
 
 ## 6. 库账号初始化
 
@@ -246,7 +273,7 @@ deploy/run-backend.sh --server.port=8090  # 追加的参数原样传给 jar
 | 端点 | 访问要求 | 返回 |
 | --- | --- | --- |
 | `GET /api/health` | 匿名 | 只有 `status`（`UP` / `DOWN`），任一依赖不可用返回 HTTP 503；供负载均衡与监控探活 |
-| `GET /api/health/details` | 需登录 | `database`、`redis`、`schemaVersion`（最新迁移版本）等，供运维排障 |
+| `GET /api/health/details` | 需登录 | `store`（`redis` / `memory`）、`database`、`redis`（仅 Redis 模式返回）、`schemaVersion`（最新迁移版本）等，供运维排障 |
 
 迁移校验和：已执行脚本的校验和与当前脚本不一致时，后端**默认中止启动**（`BIS_MIGRATION_FAIL_ON_CHECKSUM_MISMATCH` 默认 `true`）。已执行的迁移脚本不得修改，只能新增版本；确认过差异后可临时设为 `false` 先启动再处理。
 
@@ -255,6 +282,9 @@ deploy/run-backend.sh --server.port=8090  # 追加的参数原样传给 jar
 ## 7. 常见问题
 
 - **compose 报「必须设置 BIS_DB_SYSDBA_PASSWORD」**：没有 `.env` 或口令仍是占位值，按第 5 节填写。
+- **启动报「缺少Redis口令（spring.data.redis.password）」**：默认是 `redis` 模式，按第 5 节填写 `BIS_REDIS_PASSWORD`；不需要 Redis 时改设 `BIS_STORE_TYPE=memory`。
+- **启动报「存储类型为 memory，但未激活 store-memory 配置档」**：直接改了配置项 `bis.store.type`，请改为设置环境变量 `BIS_STORE_TYPE=memory` 后重启。
+- **启动报「存储类型为 redis，但没有装配 Redis 连接工厂」**：Redis 自动配置被误排除，或只改了配置项却没有重启进程，请检查环境变量 `BIS_STORE_TYPE` 与启动方式。
 - **端口冲突**：已有其它达梦 / Redis 容器占用 `5236` / `6379` 时会冲突，先停掉占用端口的容器。
 - **`init-db.sh` 报「找不到达梦容器」**：先启动 compose，或用 `BIS_DM_CONTAINER=jeff-bis-dm8` 指定现有容器。
 - **SQL 里的中文字面量报 `-2048`**：达梦 disql 在 POSIX locale 下无法解析中文字面量，因此 `00_init_schema.sql` 全为 ASCII，中文提示由 `init-db.sh` 打印。

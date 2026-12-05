@@ -52,6 +52,11 @@
             <artifactId>DmJdbcDriver18</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- 进程内缓存：内存模式下的键值存储与会话仓库、授权快照缓存 -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

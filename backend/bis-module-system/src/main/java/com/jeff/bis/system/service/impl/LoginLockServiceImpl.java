@@ -2,16 +2,15 @@ package com.jeff.bis.system.service.impl;
 
 import com.jeff.bis.framework.common.BisAppProperties;
 import com.jeff.bis.framework.security.BisSecurityProperties;
+import com.jeff.bis.framework.store.KeyValueStore;
 import com.jeff.bis.system.service.LoginLockService;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /**
- * 基于 Redis 的登录失败锁定实现。
+ * 登录失败锁定实现：计数与锁定状态存放在 {@link KeyValueStore}，
+ * 落在 Redis 还是进程内存由 {@code BIS_STORE_TYPE} 决定。
  *
  * <p>键：{@code <应用标识>:login:fail:<username>}（失败计数，窗口为锁定时长）、
  * {@code <应用标识>:login:lock:<username>}（锁定标记，TTL 为锁定时长）。应用标识见 {@link BisAppProperties}。
@@ -24,22 +23,22 @@ public class LoginLockServiceImpl implements LoginLockService {
     private static final String LOCK_VALUE = "1";
     private static final int MAX_USERNAME_KEY_LENGTH = 64;
 
-    private final StringRedisTemplate redisTemplate;
+    private final KeyValueStore store;
     private final BisSecurityProperties securityProperties;
     private final BisAppProperties appProperties;
 
-    public LoginLockServiceImpl(StringRedisTemplate redisTemplate,
+    public LoginLockServiceImpl(KeyValueStore store,
                                 BisSecurityProperties securityProperties,
                                 BisAppProperties appProperties) {
-        this.redisTemplate = redisTemplate;
+        this.store = store;
         this.securityProperties = securityProperties;
         this.appProperties = appProperties;
     }
 
     @Override
     public long remainingLockSeconds(String username) {
-        Long ttl = redisTemplate.getExpire(lockKey(username), TimeUnit.SECONDS);
-        return ttl == null || ttl <= 0 ? 0 : ttl;
+        long seconds = store.getExpireSeconds(lockKey(username));
+        return seconds <= 0 ? 0 : seconds;
     }
 
     @Override
@@ -47,20 +46,19 @@ public class LoginLockServiceImpl implements LoginLockService {
         int maxFailAttempts = Math.max(1, securityProperties.getLogin().getMaxFailAttempts());
         Duration lockDuration = Duration.ofMinutes(Math.max(1, securityProperties.getLogin().getLockMinutes()));
         String failKey = failKey(username);
-        Long incremented = redisTemplate.opsForValue().increment(failKey);
-        long current = incremented == null ? 1 : incremented;
+        long current = store.increment(failKey);
         if (current == 1) {
-            redisTemplate.expire(failKey, lockDuration);
+            store.expire(failKey, lockDuration);
         }
         if (current >= maxFailAttempts) {
-            redisTemplate.opsForValue().set(lockKey(username), LOCK_VALUE, lockDuration);
-            redisTemplate.delete(failKey);
+            store.set(lockKey(username), LOCK_VALUE, lockDuration);
+            store.delete(failKey);
         }
     }
 
     @Override
     public void clear(String username) {
-        redisTemplate.delete(List.of(failKey(username), lockKey(username)));
+        store.delete(failKey(username), lockKey(username));
     }
 
     private String failKey(String username) {
