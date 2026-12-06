@@ -236,7 +236,7 @@ onMounted(loadData);
   <div class="flow-page">
     <BisPageHeader
       title="流程中心"
-      description="待办、已办与我发起的单据；通过、驳回、撤回都在这里完成。"
+      description="待办、已办与我发起的单据；通过、驳回、撤回都在这里完成。基础系统不内置具体业务审批，业务模块接入后待办会出现在这里。"
     />
     <el-card shadow="never">
       <el-tabs :model-value="activeTab" @tab-change="switchTab(activeTab)">
@@ -244,6 +244,14 @@ onMounted(loadData);
         <el-tab-pane label="我的已办" name="done" />
         <el-tab-pane label="我发起的" name="mine" />
       </el-tabs>
+      <el-alert
+        v-if="!loading && !list.length"
+        type="info"
+        :closable="false"
+        show-icon
+        title="暂无流程数据"
+        description="通用审核引擎已就绪；业务模块接入审核并提交单据后，这里会显示对应的待办、已办或我发起的流程。"
+      />
 
       <div v-if="activeTab === 'todo'" class="batch-bar">
         <el-button

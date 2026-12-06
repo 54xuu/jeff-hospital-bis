@@ -148,7 +148,7 @@ onMounted(loadData);
   <div class="flow-page">
     <BisPageHeader
       title="流程定义"
-      description="按业务类型配置审核节点；节点按顺序执行，任一或全部通过可配置。"
+      description="按业务类型配置审核节点；节点按顺序执行，任一或全部通过可配置。基础系统不内置具体业务审批，业务模块接入后在此配置。"
     />
     <el-card shadow="never">
       <div class="toolbar">
@@ -157,6 +157,14 @@ onMounted(loadData);
           >新增流程</el-button
         >
       </div>
+      <el-alert
+        v-if="!loading && !list.length"
+        type="info"
+        :closable="false"
+        show-icon
+        title="暂无流程定义"
+        description="业务模块实现 FlowBizHandler 并确定业务类型后，在这里新增对应流程定义即可接入通用审核引擎。"
+      />
       <BisDataTable
         :data="list"
         :columns="columns"
