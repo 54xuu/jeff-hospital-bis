@@ -81,6 +81,8 @@ declare global {
     LoginFooter?: string;
     /** 版权方（页脚展示） */
     Copyright?: string;
+    /** 作者（页脚展示） */
+    Author?: string;
     /** 公司/交付方（可选，页脚展示） */
     Company?: string;
     Version?: string;

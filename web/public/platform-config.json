@@ -4,6 +4,7 @@
   "SubTitle": "医院 · 科室 · 患者主数据管理平台",
   "LoginFooter": "本系统仅限授权人员使用，操作全程留痕",
   "Copyright": "BIS 医院基础信息系统",
+  "Author": "Jeff",
   "Company": "",
   "AppKey": "bis",
   "FixedHeader": true,

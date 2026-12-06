@@ -17,6 +17,9 @@ const route = useRoute();
 const { $storage } = useGlobal<GlobalPropertiesApi>();
 const subtitle = getConfig("SubTitle") || "医院 · 科室 · 患者主数据管理平台";
 const loginFooter = getConfig("LoginFooter");
+const copyright = getConfig("Copyright") || "BIS 医院基础信息系统";
+const author = getConfig("Author") || "Jeff";
+const copyrightYear = new Date().getFullYear();
 
 const form = reactive({
   username: "",
@@ -312,12 +315,18 @@ async function onSubmit() {
         <p class="login-foot">医院内网系统 · 账号由信息科统一分配</p>
       </div>
     </section>
+
+    <footer class="login-copyright">
+      © {{ copyrightYear }} {{ copyright }} · 作者 {{ author }}
+    </footer>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .login {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
   overflow: hidden auto;
@@ -334,10 +343,19 @@ async function onSubmit() {
 .login-panel {
   position: relative;
   display: flex;
+  flex: 1;
   align-items: center;
   justify-content: center;
-  min-height: 100%;
   padding: 24px;
+}
+
+.login-copyright {
+  position: relative;
+  z-index: 1;
+  padding: 0 16px 16px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  text-align: center;
 }
 
 .login-card {
