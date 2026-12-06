@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
-import { ElMessageBox, type FormRules } from "element-plus";
+import { ElMessageBox, type FormRules, type UploadFile } from "element-plus";
 import BisPageHeader from "@/components/BisPageHeader/index.vue";
 import BisToolbar from "@/components/BisToolbar/index.vue";
 import BisDataTable, {
@@ -15,6 +15,7 @@ import {
   getHospitalPage,
   updateHospital,
   updateHospitalStatus,
+  uploadHospitalLogo,
   type HospitalForm,
   type HospitalItem
 } from "@/api/modules/hospital";
@@ -33,6 +34,7 @@ const canDelete = isSuperAdmin() && hasPerms("hospital:delete");
 const columns: Array<BisTableColumn> = [
   { prop: "code", label: "医院编码", width: 120 },
   { prop: "name", label: "医院名称", minWidth: 180, showOverflowTooltip: true },
+  { prop: "logoUrl", label: "Logo", width: 110, slot: "logo" },
   { prop: "level", label: "等级", width: 100, slot: "level" },
   { prop: "nature", label: "性质", width: 100, slot: "nature" },
   {
@@ -73,8 +75,12 @@ const form = reactive<HospitalForm>({
   bedCount: undefined,
   sortOrder: 0,
   status: 1,
+  logoUrl: "",
   remark: ""
 });
+/** 待上传的 Logo 文件与本地预览地址 */
+const logoFile = ref<File | null>(null);
+const logoPreview = ref("");
 
 const rules: FormRules = {
   code: [
@@ -124,6 +130,17 @@ function handlePageSize(value: number) {
   pageNo.value = 1;
 }
 
+function releaseLogoPreview() {
+  if (logoPreview.value.startsWith("blob:")) {
+    URL.revokeObjectURL(logoPreview.value);
+  }
+}
+
+function clearLogoPreview() {
+  releaseLogoPreview();
+  logoPreview.value = "";
+}
+
 function resetForm() {
   form.id = undefined;
   form.code = "";
@@ -135,7 +152,32 @@ function resetForm() {
   form.bedCount = undefined;
   form.sortOrder = 0;
   form.status = 1;
+  form.logoUrl = "";
   form.remark = "";
+  logoFile.value = null;
+  clearLogoPreview();
+}
+
+function handleLogoChange(uploadFile: UploadFile) {
+  const raw = uploadFile.raw;
+  if (!raw) return;
+  if (!["image/png", "image/jpeg", "image/webp"].includes(raw.type)) {
+    message("Logo 只支持 PNG、JPG、WEBP 格式", { type: "warning" });
+    return;
+  }
+  if (raw.size > 2 * 1024 * 1024) {
+    message("Logo 图片不能超过 2MB", { type: "warning" });
+    return;
+  }
+  releaseLogoPreview();
+  logoFile.value = raw;
+  logoPreview.value = URL.createObjectURL(raw);
+}
+
+function clearLogo() {
+  form.logoUrl = "";
+  logoFile.value = null;
+  clearLogoPreview();
 }
 
 function handleCreate() {
@@ -156,7 +198,11 @@ function handleEdit(row: HospitalItem) {
   form.bedCount = row.bedCount;
   form.sortOrder = row.sortOrder ?? 0;
   form.status = row.status;
+  form.logoUrl = row.logoUrl ?? "";
   form.remark = row.remark ?? "";
+  logoFile.value = null;
+  clearLogoPreview();
+  logoPreview.value = row.logoUrl ?? "";
   dialogTitle.value = "编辑医院";
   dialogVisible.value = true;
 }
@@ -165,14 +211,21 @@ async function handleSave() {
   if (!(await dialogRef.value?.validate())) return;
   saving.value = true;
   try {
+    let saved: HospitalItem;
     if (form.id) {
-      await updateHospital(form.id, { ...form });
+      saved = await updateHospital(form.id, { ...form });
       message("医院已更新", { type: "success" });
     } else {
-      await createHospital({ ...form });
+      saved = await createHospital({ ...form });
       message("医院已新增", { type: "success" });
     }
+    if (logoFile.value) {
+      await uploadHospitalLogo(saved.id, logoFile.value);
+      message("医院 Logo 已更新", { type: "success" });
+    }
     dialogVisible.value = false;
+    logoFile.value = null;
+    clearLogoPreview();
     await loadData();
   } catch (error) {
     message(errorText(error), { type: "error" });
@@ -257,6 +310,15 @@ onMounted(() => {
         @update:page-size="handlePageSize"
         @change="loadData"
       >
+        <template #logo="{ row }">
+          <img
+            v-if="row.logoUrl"
+            class="hospital-logo"
+            :src="row.logoUrl"
+            alt="医院 Logo"
+          />
+          <span v-else class="hospital-logo__default">默认</span>
+        </template>
         <template #status="{ row }">
           <el-tag :type="row.status === 1 ? 'success' : 'info'">
             {{ row.status === 1 ? "启用" : "停用" }}
@@ -310,6 +372,35 @@ onMounted(() => {
           maxlength="128"
         />
       </el-form-item>
+      <el-form-item label="医院 Logo" prop="logoUrl">
+        <div class="logo-field">
+          <div class="logo-field__preview">
+            <img v-if="logoPreview" :src="logoPreview" alt="医院 Logo 预览" />
+            <span v-else>默认 Logo</span>
+          </div>
+          <div class="logo-field__actions">
+            <el-upload
+              :auto-upload="false"
+              :show-file-list="false"
+              accept="image/png,image/jpeg,image/webp"
+              :on-change="handleLogoChange"
+            >
+              <el-button>上传图片</el-button>
+            </el-upload>
+            <el-button v-if="logoPreview" link type="danger" @click="clearLogo">
+              清除
+            </el-button>
+          </div>
+          <el-input
+            v-model="form.logoUrl"
+            placeholder="或填写图片 URL（http/https）"
+            maxlength="512"
+          />
+          <p class="logo-field__hint">
+            支持 PNG/JPG/WEBP，不超过 2MB；留空时登录页显示默认 Logo。
+          </p>
+        </div>
+      </el-form-item>
       <el-form-item label="等级" prop="level">
         <BisDictSelect
           v-model="form.level"
@@ -362,3 +453,59 @@ onMounted(() => {
     </BisFormDialog>
   </div>
 </template>
+
+<style lang="scss" scoped>
+.hospital-logo {
+  display: block;
+  max-width: 96px;
+  max-height: 32px;
+  object-fit: contain;
+}
+
+.hospital-logo__default {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.logo-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+
+  &__preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 72px;
+    overflow: hidden;
+    background-color: var(--el-fill-color-lighter);
+    border: 1px dashed var(--el-border-color);
+    border-radius: 8px;
+
+    img {
+      max-width: 240px;
+      max-height: 56px;
+      object-fit: contain;
+    }
+
+    span {
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  &__actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  &__hint {
+    margin: 0;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+}
+</style>

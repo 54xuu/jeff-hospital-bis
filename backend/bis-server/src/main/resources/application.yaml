@@ -69,6 +69,9 @@ bis:
     type: ${BIS_STORE_TYPE:redis}
     # 进程内缓存最多保留的条目数（内存模式生效），防止无界增长
     max-entries: ${BIS_STORE_MAX_ENTRIES:100000}
+  upload:
+    # 本地上传目录（医院 Logo 等）；相对路径以进程工作目录为基准，部署时默认 $PREFIX/data/upload
+    dir: ${BIS_UPLOAD_DIR:./data/upload}
   security:
     # 骨架默认只放行健康检查（匿名只返回 status，不含依赖细节）；登录、登出接口由系统管理模块加入 permit-paths
     csrf-enabled: false
@@ -77,6 +80,8 @@ bis:
       - /actuator/health
       - /api/system/auth/login
       - /api/system/auth/logout
+      # 登录前匿名品牌：默认医院名称与 Logo
+      - /api/public/**
       # 前端静态资源（jar 内置时由后端直接提供；登录页与资源必须匿名可访问）
       - /
       - /index.html

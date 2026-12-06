@@ -24,8 +24,16 @@ export interface HospitalItem {
   /** 排序号 */
   sortOrder?: number;
   status: EnableStatus;
+  /** 医院 Logo：外部地址或站内路径 */
+  logoUrl?: string;
   remark?: string;
   createTime?: string;
+}
+
+/** 登录页匿名品牌：默认医院名称与 Logo */
+export interface HospitalBranding {
+  hospitalName: string | null;
+  logoUrl: string | null;
 }
 
 /** 医院分页查询条件 */
@@ -62,3 +70,16 @@ export const deleteHospital = (id: string) =>
 /** 启用 / 停用医院（权限码 `hospital:save`） */
 export const updateHospitalStatus = (id: string, status: EnableStatus) =>
   http.put<void>(`/api/hospital/${id}/status`, { status });
+
+/** 上传医院 Logo（权限码 `hospital:save`，仅超管） */
+export const uploadHospitalLogo = (id: string, file: File) => {
+  const data = new FormData();
+  data.append("file", file);
+  return http.post<HospitalItem>(`/api/hospital/${id}/logo`, data, {
+    headers: { "Content-Type": "multipart/form-data" }
+  });
+};
+
+/** 登录页匿名品牌：默认医院名称与 Logo（无需登录） */
+export const getPublicBranding = () =>
+  http.get<HospitalBranding>("/api/public/branding");

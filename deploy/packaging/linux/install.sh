@@ -58,8 +58,8 @@ command -v tar >/dev/null || die "缺少 tar"
 df -Pk "$(dirname "$PREFIX")" 2>/dev/null | awk 'NR==2 { if ($4 < 1048576) exit 1 }' || \
   warn "安装目录所在分区剩余空间不足 1GB，请确认"
 
-info "创建目录：$PREFIX/{app,bin,conf,conf/certs,logs,backup}"
-mkdir -p "$PREFIX/app" "$PREFIX/bin" "$PREFIX/conf" "$PREFIX/conf/certs" "$PREFIX/logs" "$PREFIX/backup"
+info "创建目录：$PREFIX/{app,bin,conf,conf/certs,logs,backup,data/upload}"
+mkdir -p "$PREFIX/app" "$PREFIX/bin" "$PREFIX/conf" "$PREFIX/conf/certs" "$PREFIX/logs" "$PREFIX/backup" "$PREFIX/data/upload"
 
 info "复制程序与脚本"
 install -m 0644 "$PKG/app/bis-server.jar" "$PREFIX/app/bis-server.jar"

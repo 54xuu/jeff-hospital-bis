@@ -34,6 +34,9 @@ chmod 700 "$TARGET"
 echo "== 1/3 备份配置与版本 =="
 cp -a "$ENV_FILE" "$TARGET/bis.env"
 cp -a "$PREFIX/app/bis-server.jar" "$TARGET/bis-server.jar"
+if [[ -d "$PREFIX/data/upload" ]]; then
+  cp -a "$PREFIX/data/upload" "$TARGET/upload"
+fi
 
 echo "== 2/3 导出数据库（schema $BIS_DB_SCHEMA）=="
 DEXP="/opt/dmdbms/bin/dexp"

@@ -18,6 +18,7 @@ import jakarta.validation.constraints.Size;
  * @param bedCount  床位数
  * @param sortOrder 排序号
  * @param status    状态：1 启用 / 0 停用，缺省启用
+ * @param logoUrl   医院 Logo：外部 http(s) 地址或站内路径
  * @param remark    备注
  */
 public record HospitalSaveRequest(
@@ -54,6 +55,11 @@ public record HospitalSaveRequest(
         @Min(value = 0, message = "状态只能为 0 或 1")
         @Max(value = 1, message = "状态只能为 0 或 1")
         Integer status,
+
+        @Size(max = 512, message = "Logo 地址长度不能超过 512")
+        @Pattern(regexp = "^(https?://\\S+|/\\S+)?$",
+                message = "Logo 只支持 http(s) 链接或站内路径")
+        String logoUrl,
 
         @Size(max = 255, message = "备注长度不能超过 255")
         String remark) {

@@ -62,6 +62,12 @@ if [[ "$DB_ONLY" -eq 0 && -f "$FROM/bis.env" ]]; then
   install -m 0600 "$FROM/bis.env" "$ENV_FILE"
 fi
 
+if [[ "$DB_ONLY" -eq 0 && -d "$FROM/upload" ]]; then
+  echo "== 恢复上传文件（医院 Logo 等）=="
+  mkdir -p "$PREFIX/data/upload"
+  cp -a "$FROM/upload/." "$PREFIX/data/upload/"
+fi
+
 echo "== 启动服务 =="
 if [[ "$DB_ONLY" -eq 1 ]]; then
   echo "仅恢复数据库，未启动；确认后手工启动"

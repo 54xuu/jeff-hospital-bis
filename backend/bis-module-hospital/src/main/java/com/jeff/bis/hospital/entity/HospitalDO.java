@@ -29,6 +29,7 @@ public class HospitalDO {
     private Integer bedCount;
     private Integer sortOrder;
     private Integer status;
+    private String logoUrl;
     private String remark;
     @TableLogic
     private Integer deleted;
@@ -123,6 +124,14 @@ public class HospitalDO {
 
     public void setRemark(String remark) {
         this.remark = remark;
+    }
+
+    public String getLogoUrl() {
+        return logoUrl;
+    }
+
+    public void setLogoUrl(String logoUrl) {
+        this.logoUrl = logoUrl;
     }
 
     public Integer getDeleted() {

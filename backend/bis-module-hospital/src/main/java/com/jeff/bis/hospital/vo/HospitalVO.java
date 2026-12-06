@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
  * @param bedCount   床位数
  * @param sortOrder  排序号
  * @param status     状态：1 启用 / 0 停用
+ * @param logoUrl    医院 Logo：外部地址或站内路径
  * @param remark     备注
  * @param createTime 创建时间
  */
@@ -29,6 +30,7 @@ public record HospitalVO(
         Integer bedCount,
         Integer sortOrder,
         Integer status,
+        String logoUrl,
         String remark,
         LocalDateTime createTime) {
 }

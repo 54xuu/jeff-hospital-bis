@@ -10,6 +10,8 @@ import com.jeff.bis.framework.common.PageResult;
 import com.jeff.bis.hospital.entity.HospitalDO;
 import com.jeff.bis.hospital.mapper.HospitalMapper;
 import com.jeff.bis.hospital.service.HospitalService;
+import com.jeff.bis.hospital.storage.HospitalLogoStorage;
+import com.jeff.bis.hospital.vo.HospitalBrandingVO;
 import com.jeff.bis.hospital.vo.HospitalPageQuery;
 import com.jeff.bis.hospital.vo.HospitalSaveRequest;
 import com.jeff.bis.hospital.vo.HospitalVO;
@@ -21,6 +23,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -42,15 +45,18 @@ public class HospitalServiceImpl implements HospitalService {
     private final CurrentUserService currentUserService;
     private final UserHospitalService userHospitalService;
     private final ObjectProvider<HospitalReferenceChecker> referenceCheckers;
+    private final HospitalLogoStorage logoStorage;
 
     public HospitalServiceImpl(HospitalMapper hospitalMapper,
                                CurrentUserService currentUserService,
                                UserHospitalService userHospitalService,
-                               ObjectProvider<HospitalReferenceChecker> referenceCheckers) {
+                               ObjectProvider<HospitalReferenceChecker> referenceCheckers,
+                               HospitalLogoStorage logoStorage) {
         this.hospitalMapper = hospitalMapper;
         this.currentUserService = currentUserService;
         this.userHospitalService = userHospitalService;
         this.referenceCheckers = referenceCheckers;
+        this.logoStorage = logoStorage;
     }
 
     @Override
@@ -111,6 +117,7 @@ public class HospitalServiceImpl implements HospitalService {
         entity.setBedCount(request.bedCount());
         entity.setSortOrder(request.sortOrder() == null ? 0 : request.sortOrder());
         entity.setStatus(request.status() == null ? STATUS_ENABLED : request.status());
+        entity.setLogoUrl(trimToNull(request.logoUrl()));
         entity.setRemark(trimToNull(request.remark()));
         entity.setDeleted(0);
         entity.setCreateBy(operator);
@@ -129,6 +136,11 @@ public class HospitalServiceImpl implements HospitalService {
         requireSuperAdmin("仅超级管理员可修改医院");
         String code = request.code().trim();
         ensureCodeAvailable(code, id);
+        String logoUrl = trimToNull(request.logoUrl());
+        if (logoUrl == null) {
+            // 表单清空 Logo 时一并删掉本地上传文件，避免登录页继续显示已删除的图片
+            logoStorage.delete(id);
+        }
         hospitalMapper.update(null, new LambdaUpdateWrapper<HospitalDO>()
                 .eq(HospitalDO::getId, id)
                 .set(HospitalDO::getCode, code)
@@ -140,6 +152,7 @@ public class HospitalServiceImpl implements HospitalService {
                 .set(HospitalDO::getBedCount, request.bedCount())
                 .set(HospitalDO::getSortOrder, request.sortOrder() == null ? existing.getSortOrder() : request.sortOrder())
                 .set(HospitalDO::getStatus, request.status() == null ? existing.getStatus() : request.status())
+                .set(HospitalDO::getLogoUrl, logoUrl)
                 .set(HospitalDO::getRemark, trimToNull(request.remark()))
                 .set(HospitalDO::getUpdateBy, currentUsername())
                 .set(HospitalDO::getUpdateTime, LocalDateTime.now()));
@@ -171,6 +184,32 @@ public class HospitalServiceImpl implements HospitalService {
                     "医院下仍有业务数据，不能删除：" + String.join("、", references) + "。可改为停用");
         }
         hospitalMapper.deleteById(id);
+        logoStorage.delete(id);
+    }
+
+    @Override
+    @BisAudit(action = "hospital:logo", targetType = "hospital", targetId = "#id")
+    @Transactional
+    public HospitalVO updateLogo(Long id, MultipartFile file) {
+        requireHospital(id);
+        requireSuperAdmin("仅超级管理员可修改医院 Logo");
+        HospitalLogoStorage.StoredLogo stored = logoStorage.save(id, file);
+        hospitalMapper.update(null, new LambdaUpdateWrapper<HospitalDO>()
+                .eq(HospitalDO::getId, id)
+                .set(HospitalDO::getLogoUrl, stored.publicUrl() + "?v=" + System.currentTimeMillis())
+                .set(HospitalDO::getUpdateBy, currentUsername())
+                .set(HospitalDO::getUpdateTime, LocalDateTime.now()));
+        return toVO(requireHospital(id));
+    }
+
+    @Override
+    public HospitalBrandingVO branding() {
+        List<HospitalDO> hospitals = hospitalMapper.selectEnabledForBranding();
+        if (hospitals.isEmpty()) {
+            return new HospitalBrandingVO(null, null);
+        }
+        HospitalDO hospital = hospitals.get(0);
+        return new HospitalBrandingVO(hospital.getName(), hospital.getLogoUrl());
     }
 
     /**
@@ -239,7 +278,8 @@ public class HospitalServiceImpl implements HospitalService {
     private static HospitalVO toVO(HospitalDO entity) {
         return new HospitalVO(entity.getId(), entity.getCode(), entity.getName(), entity.getLevel(),
                 entity.getNature(), entity.getAddress(), entity.getPhone(), entity.getBedCount(),
-                entity.getSortOrder(), entity.getStatus(), entity.getRemark(), entity.getCreateTime());
+                entity.getSortOrder(), entity.getStatus(), entity.getLogoUrl(),
+                entity.getRemark(), entity.getCreateTime());
     }
 
     private static String trimToNull(String value) {

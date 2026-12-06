@@ -9,6 +9,7 @@ import com.jeff.bis.hospital.vo.HospitalSaveRequest;
 import com.jeff.bis.hospital.vo.HospitalVO;
 import com.jeff.bis.system.vo.StatusRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,7 +18,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -66,6 +69,16 @@ public class HospitalController {
     public ApiResponse<Void> updateStatus(@PathVariable Long id, @Valid @RequestBody StatusRequest request) {
         hospitalService.updateStatus(id, request.status());
         return ApiResponse.success();
+    }
+
+    /**
+     * 上传医院 Logo（PNG/JPG/WEBP，≤2MB），返回更新后的医院。
+     */
+    @PostMapping(value = "/{id}/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('" + HospitalPermissions.SAVE + "')")
+    public ApiResponse<HospitalVO> uploadLogo(@PathVariable Long id,
+                                              @RequestParam("file") MultipartFile file) {
+        return ApiResponse.success(hospitalService.updateLogo(id, file));
     }
 
     @DeleteMapping("/{id}")

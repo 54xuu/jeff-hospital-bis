@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onBeforeMount, reactive, ref } from "vue";
+import { computed, onBeforeMount, onMounted, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useGlobal } from "@pureadmin/utils";
 import { getConfig } from "@/config";
 import { useDataThemeChange } from "@/layout/hooks/useDataThemeChange";
 import { useUserStoreHook } from "@/store/modules/user";
 import BisBrandLogo from "@/components/BisBrandLogo/index.vue";
+import { getPublicBranding } from "@/api/modules/hospital";
 
 defineOptions({
   name: "Login"
@@ -23,10 +24,26 @@ const form = reactive({
 });
 const loading = ref(false);
 const errorMsg = ref("");
+/** 默认医院的 Logo；为空或加载失败时回退到内置横向 Logo */
+const hospitalLogoUrl = ref("");
+const hospitalLogoFailed = ref(false);
+const showDefaultLogo = computed(
+  () => !hospitalLogoUrl.value || hospitalLogoFailed.value
+);
 
 // 登录页不在布局层内，需自行按本地配置同步主题色与暗色模式，保证背景与卡片配色一致
 onBeforeMount(() => {
   useDataThemeChange().dataThemeChange($storage.layout?.themeMode);
+});
+
+onMounted(async () => {
+  try {
+    const branding = await getPublicBranding();
+    hospitalLogoUrl.value = branding?.logoUrl ?? "";
+  } catch {
+    // 品牌接口不可用时静默回退默认 Logo，不阻塞登录
+    hospitalLogoUrl.value = "";
+  }
 });
 
 /** 只接受站内相对路径，避免登录后被重定向到外部站点 */
@@ -238,7 +255,14 @@ async function onSubmit() {
     <section class="login-panel">
       <div class="login-card">
         <div class="login-brand">
-          <BisBrandLogo class="login-brand__logo" />
+          <img
+            v-if="!showDefaultLogo"
+            class="login-brand__logo login-brand__logo--hospital"
+            :src="hospitalLogoUrl"
+            alt="医院 Logo"
+            @error="hospitalLogoFailed = true"
+          />
+          <BisBrandLogo v-else class="login-brand__logo" />
           <p class="login-brand__subtitle">{{ subtitle }}</p>
         </div>
 
@@ -335,6 +359,16 @@ async function onSubmit() {
   &__logo {
     width: min(280px, 100%);
     height: auto;
+  }
+
+  &__logo--hospital {
+    width: auto;
+    max-width: min(280px, 100%);
+    max-height: 64px;
+    padding: 6px 10px;
+    object-fit: contain;
+    background-color: var(--el-color-white);
+    border-radius: 8px;
   }
 
   &__subtitle {

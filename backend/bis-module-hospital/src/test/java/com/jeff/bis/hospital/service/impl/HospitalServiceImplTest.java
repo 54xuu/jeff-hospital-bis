@@ -10,6 +10,8 @@ import com.jeff.bis.framework.common.ErrorCode;
 import com.jeff.bis.framework.common.PageResult;
 import com.jeff.bis.hospital.entity.HospitalDO;
 import com.jeff.bis.hospital.mapper.HospitalMapper;
+import com.jeff.bis.hospital.storage.HospitalLogoStorage;
+import com.jeff.bis.hospital.vo.HospitalBrandingVO;
 import com.jeff.bis.hospital.vo.HospitalPageQuery;
 import com.jeff.bis.hospital.vo.HospitalSaveRequest;
 import com.jeff.bis.hospital.vo.HospitalVO;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -35,6 +38,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -62,6 +66,9 @@ class HospitalServiceImplTest {
     @Mock
     private ObjectProvider<HospitalReferenceChecker> referenceCheckers;
 
+    @Mock
+    private HospitalLogoStorage logoStorage;
+
     private HospitalServiceImpl hospitalService;
 
     @BeforeEach
@@ -71,7 +78,8 @@ class HospitalServiceImplTest {
         // 默认没有业务模块登记引用检查
         lenient().when(referenceCheckers.orderedStream()).thenReturn(Stream.of());
         hospitalService = new HospitalServiceImpl(hospitalMapper, currentUserService,
-                new UserHospitalServiceImpl(currentUserService, hospitalInfoProvider), referenceCheckers);
+                new UserHospitalServiceImpl(currentUserService, hospitalInfoProvider), referenceCheckers,
+                logoStorage);
     }
 
     @Test
@@ -227,6 +235,55 @@ class HospitalServiceImplTest {
         hospitalService.delete(HOSPITAL_B);
 
         verify(hospitalMapper).deleteById(HOSPITAL_B);
+        verify(logoStorage).delete(HOSPITAL_B);
+    }
+
+    @Test
+    void brandingReturnsFirstEnabledHospital() {
+        HospitalDO first = hospital(HOSPITAL_A);
+        first.setLogoUrl("/api/public/hospital-logo/10?v=1");
+        HospitalDO second = hospital(HOSPITAL_B);
+        second.setLogoUrl("https://example.com/logo.png");
+        when(hospitalMapper.selectEnabledForBranding()).thenReturn(List.of(first, second));
+
+        HospitalBrandingVO branding = hospitalService.branding();
+
+        assertThat(branding.hospitalName()).isEqualTo("医院10");
+        assertThat(branding.logoUrl()).isEqualTo("/api/public/hospital-logo/10?v=1");
+    }
+
+    @Test
+    void brandingReturnsEmptyWhenNoEnabledHospital() {
+        when(hospitalMapper.selectEnabledForBranding()).thenReturn(List.of());
+
+        HospitalBrandingVO branding = hospitalService.branding();
+
+        assertThat(branding.hospitalName()).isNull();
+        assertThat(branding.logoUrl()).isNull();
+    }
+
+    @Test
+    void superAdminCanUploadLogo() {
+        loginAs(List.of("*:*:*"), List.of());
+        HospitalDO existing = hospital(HOSPITAL_A);
+        when(hospitalMapper.selectById(HOSPITAL_A)).thenReturn(existing);
+        when(logoStorage.save(eq(HOSPITAL_A), any(MultipartFile.class)))
+                .thenReturn(new HospitalLogoStorage.StoredLogo("/api/public/hospital-logo/10"));
+
+        HospitalVO updated = hospitalService.updateLogo(HOSPITAL_A, mock(MultipartFile.class));
+
+        assertThat(updated.id()).isEqualTo(HOSPITAL_A);
+        verify(logoStorage).save(eq(HOSPITAL_A), any(MultipartFile.class));
+        verify(hospitalMapper).update(any(), any());
+    }
+
+    @Test
+    void boundUserCannotUploadLogo() {
+        loginAs(List.of("hospital:save"), List.of(HOSPITAL_A));
+        when(hospitalMapper.selectById(HOSPITAL_A)).thenReturn(hospital(HOSPITAL_A));
+
+        assertForbidden(() -> hospitalService.updateLogo(HOSPITAL_A, mock(MultipartFile.class)));
+        verify(logoStorage, never()).save(any(), any());
     }
 
     private HospitalReferenceChecker checker(String name, long count) {
@@ -294,6 +351,6 @@ class HospitalServiceImplTest {
 
     private static HospitalSaveRequest saveRequest() {
         return new HospitalSaveRequest("H001", "测试医院", "三级甲等", "公立", "北京市", "010-88888888",
-                500, 1, 1, null);
+                500, 1, 1, null, null);
     }
 }

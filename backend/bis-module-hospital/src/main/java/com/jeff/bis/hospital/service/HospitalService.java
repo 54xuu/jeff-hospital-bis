@@ -1,9 +1,11 @@
 package com.jeff.bis.hospital.service;
 
 import com.jeff.bis.framework.common.PageResult;
+import com.jeff.bis.hospital.vo.HospitalBrandingVO;
 import com.jeff.bis.hospital.vo.HospitalPageQuery;
 import com.jeff.bis.hospital.vo.HospitalSaveRequest;
 import com.jeff.bis.hospital.vo.HospitalVO;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -41,4 +43,14 @@ public interface HospitalService {
      * 逻辑删除医院。
      */
     void delete(Long id);
+
+    /**
+     * 上传并替换医院 Logo（仅超级管理员）。
+     */
+    HospitalVO updateLogo(Long id, MultipartFile file);
+
+    /**
+     * 登录页匿名品牌：排序第一的启用医院名称与 Logo。
+     */
+    HospitalBrandingVO branding();
 }
