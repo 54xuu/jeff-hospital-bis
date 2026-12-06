@@ -20,14 +20,13 @@ const MENU_ROUTES = [
   { path: "/base/staff", title: "员工管理", file: "05-staff" },
   { path: "/flow/center", title: "流程中心", menu: "我的流程", file: "06-flow-center" },
   { path: "/flow/definition", title: "流程定义", file: "07-flow-definition" },
-  { path: "/lab/report", title: "检验报告", file: "08-lab-report" },
-  { path: "/system/user", title: "用户管理", file: "09-system-user" },
-  { path: "/system/role", title: "角色管理", file: "10-system-role" },
-  { path: "/system/dict", title: "数据字典", file: "11-system-dict" },
-  { path: "/system/audit", title: "审计日志", file: "12-system-audit" },
-  { path: "/system/online", title: "在线用户", file: "13-system-online" },
-  { path: "/system/job", title: "定时任务", file: "14-system-job" },
-  { path: "/system/login-log", title: "登录日志", file: "15-system-login-log" }
+  { path: "/system/user", title: "用户管理", file: "08-system-user" },
+  { path: "/system/role", title: "角色管理", file: "09-system-role" },
+  { path: "/system/dict", title: "数据字典", file: "10-system-dict" },
+  { path: "/system/audit", title: "审计日志", file: "11-system-audit" },
+  { path: "/system/online", title: "在线用户", file: "12-system-online" },
+  { path: "/system/job", title: "定时任务", file: "13-system-job" },
+  { path: "/system/login-log", title: "登录日志", file: "14-system-login-log" }
 ] as const;
 
 /** 需要先展开父级子菜单才能点击的菜单项 */
@@ -94,7 +93,6 @@ async function login(page: Page) {
 const MENU_GROUP: Record<string, string> = {
   "/base": "基础数据",
   "/flow": "流程中心",
-  "/lab": "检验示例",
   "/system": "系统管理"
 };
 

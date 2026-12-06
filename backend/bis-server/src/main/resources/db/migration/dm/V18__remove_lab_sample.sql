@@ -1,0 +1,49 @@
+-- 删除检验报告示例模块（G16）留下的配置与数据，基础系统不再内置具体业务审批。
+-- 背景：通用审核引擎在 bis-module-flow，业务模块通过 FlowBizHandler 接入；
+--       检验报告只是演示模块，已从代码中整体删除，这里清理它在存量库里的种子与示例表。
+-- 范围：只清理 lab 权限码、lab_auditor 角色、lab_report 流程定义/实例/任务与 LAB_* 示例表；
+--       不触碰医院、科室、患者、员工、字典、审计等任何业务数据。
+-- 幂等：DELETE 对不存在的数据无害；DROP TABLE 先查 ALL_TABLES，全新库与已执行 V16/V17 的库都可重复执行。
+
+-- 1. 角色授权与用户角色（先删关联，再删角色）
+DELETE FROM SYS_ROLE_PERMISSION WHERE PERMISSION_CODE LIKE 'lab:%';
+DELETE FROM SYS_ROLE_PERMISSION
+ WHERE ROLE_ID IN (SELECT ID FROM SYS_ROLE WHERE CODE = 'lab_auditor');
+DELETE FROM SYS_USER_ROLE
+ WHERE ROLE_ID IN (SELECT ID FROM SYS_ROLE WHERE CODE = 'lab_auditor');
+DELETE FROM SYS_ROLE WHERE CODE = 'lab_auditor';
+
+-- 2. 权限码目录
+DELETE FROM SYS_PERMISSION WHERE CODE LIKE 'lab:%';
+
+-- 3. 流程任务、实例、节点与定义（先删子表，再删父表）
+DELETE FROM WF_TASK
+ WHERE INSTANCE_ID IN (SELECT ID FROM WF_INSTANCE WHERE BIZ_TYPE = 'lab_report');
+DELETE FROM WF_INSTANCE WHERE BIZ_TYPE = 'lab_report';
+DELETE FROM WF_NODE
+ WHERE DEFINITION_ID IN (SELECT ID FROM WF_DEFINITION WHERE BIZ_TYPE = 'lab_report');
+DELETE FROM WF_DEFINITION WHERE BIZ_TYPE = 'lab_report';
+
+-- 4. 示例业务表（存在才删；明细表先删）
+DECLARE
+    v_cnt INT;
+BEGIN
+    SELECT COUNT(*) INTO v_cnt FROM ALL_TABLES
+     WHERE OWNER = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AND TABLE_NAME = 'LAB_REPORT_ITEM';
+    IF v_cnt > 0 THEN
+        EXECUTE IMMEDIATE 'DROP TABLE LAB_REPORT_ITEM';
+    END IF;
+
+    SELECT COUNT(*) INTO v_cnt FROM ALL_TABLES
+     WHERE OWNER = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AND TABLE_NAME = 'LAB_REPORT';
+    IF v_cnt > 0 THEN
+        EXECUTE IMMEDIATE 'DROP TABLE LAB_REPORT';
+    END IF;
+
+    SELECT COUNT(*) INTO v_cnt FROM ALL_TABLES
+     WHERE OWNER = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AND TABLE_NAME = 'LAB_APPLY';
+    IF v_cnt > 0 THEN
+        EXECUTE IMMEDIATE 'DROP TABLE LAB_APPLY';
+    END IF;
+END;
+/

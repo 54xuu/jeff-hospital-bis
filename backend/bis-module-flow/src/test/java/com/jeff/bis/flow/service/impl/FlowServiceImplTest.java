@@ -40,7 +40,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class FlowServiceImplTest {
 
-    private static final String BIZ_TYPE = "lab_report";
+    private static final String BIZ_TYPE = "demo_business";
     private static final String BIZ_ID = "1001";
     private static final Long INITIATOR = 1L;
     private static final Long APPROVER = 2L;

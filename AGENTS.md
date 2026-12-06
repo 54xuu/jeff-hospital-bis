@@ -65,7 +65,7 @@
 - 集成测试：`deploy/init-db.sh --test` 清空并重建测试模式 `BIS_IT`，`./mvnw -Pdm-it verify` 在该模式上跑 `*IT`；不得把测试模式指向业务模式 `BIS`。
 - 授权快照本地缓存 60 秒：改变用户角色/医院绑定、角色权限/启停的写操作必须调 `AuthorizationSnapshotCache.evictUser/evictRole`。
 - 密码一律走 `PasswordManager`（策略 + 历史）；审计 `detail` 不写敏感信息；需要 DDL 或删除历史数据的运维动作走 `MigrationJdbc`（迁移账号）。
-- 新增业务模块照 `bis-module-staff` 与 `docs/notes/业务模块开发指南.md`；接入审核照 `bis-module-lab-sample` 与 `docs/notes/工作流接入指南.md`。
+- 新增业务模块照 `bis-module-staff` 与 `docs/notes/业务模块开发指南.md`；接入审核照 `docs/notes/工作流接入指南.md`（通用引擎不内置具体业务审批）。
 - 数据库变更走受控迁移：`db/migration/dm/V<版本>__<描述>.sql` + 迁移器（`bis_schema_version` 表、按序执行、已执行版本幂等、失败即停并保留现场与错误日志）。禁止用 ORM 运行时自动建表 / 改表代替迁移。
 - DDL 使用达梦原生语法，表与字段注释用 `COMMENT ON`；不使用数据库专有函数。
 - 账号分离：应用运行账号只做 DML，迁移账号可 DDL；不以 SYSDBA 运行业务。

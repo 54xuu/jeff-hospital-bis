@@ -3,8 +3,7 @@
 const home = 0, // 平台规定只有 home 路由的 rank 才能为 0
   baseData = 1,
   flow = 2,
-  lab = 3,
-  system = 4,
-  error = 5;
+  system = 3,
+  error = 4;
 
-export { home, baseData, flow, lab, system, error };
+export { home, baseData, flow, system, error };

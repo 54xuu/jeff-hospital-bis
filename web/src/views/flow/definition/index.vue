@@ -203,7 +203,7 @@ onMounted(loadData);
       <el-form-item label="业务类型" prop="bizType">
         <el-input
           v-model="form.bizType"
-          placeholder="如 lab_report"
+          placeholder="如 business_type"
           maxlength="64"
         />
       </el-form-item>

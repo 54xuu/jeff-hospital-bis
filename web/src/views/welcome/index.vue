@@ -72,12 +72,6 @@ const entries = computed(() =>
       permission: "flow:todo:list"
     },
     {
-      title: "检验报告",
-      description: "录入与提交审核",
-      path: "/lab/report",
-      permission: "lab:report:list"
-    },
-    {
       title: "用户管理",
       description: "账号与授权医院",
       path: "/system/user",
