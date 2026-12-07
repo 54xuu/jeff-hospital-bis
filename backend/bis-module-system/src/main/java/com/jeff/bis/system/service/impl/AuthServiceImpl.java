@@ -17,6 +17,8 @@ import com.jeff.bis.system.service.AuditLogService;
 import com.jeff.bis.system.service.AuthService;
 import com.jeff.bis.system.service.HospitalInfoProvider;
 import com.jeff.bis.system.service.LoginLockService;
+import com.jeff.bis.system.spi.DeptInfoProvider;
+import com.jeff.bis.system.spi.StaffDeptProvider;
 import com.jeff.bis.system.vo.ChangePasswordRequest;
 import com.jeff.bis.system.vo.HospitalBrief;
 import com.jeff.bis.system.vo.ProfileVO;
@@ -61,6 +63,8 @@ public class AuthServiceImpl implements AuthService {
     private final AuditLogService auditLogService;
     private final SecurityContextRepository securityContextRepository;
     private final ObjectProvider<HospitalInfoProvider> hospitalInfoProvider;
+    private final ObjectProvider<StaffDeptProvider> staffDeptProvider;
+    private final ObjectProvider<DeptInfoProvider> deptInfoProvider;
     private final OnlineSessionRegistry onlineSessionRegistry;
     private final PasswordManager passwordManager;
     private final PasswordPolicy passwordPolicy;
@@ -73,6 +77,8 @@ public class AuthServiceImpl implements AuthService {
                            AuditLogService auditLogService,
                            SecurityContextRepository securityContextRepository,
                            ObjectProvider<HospitalInfoProvider> hospitalInfoProvider,
+                           ObjectProvider<StaffDeptProvider> staffDeptProvider,
+                           ObjectProvider<DeptInfoProvider> deptInfoProvider,
                            OnlineSessionRegistry onlineSessionRegistry,
                            PasswordManager passwordManager,
                            PasswordPolicy passwordPolicy) {
@@ -84,6 +90,8 @@ public class AuthServiceImpl implements AuthService {
         this.auditLogService = auditLogService;
         this.securityContextRepository = securityContextRepository;
         this.hospitalInfoProvider = hospitalInfoProvider;
+        this.staffDeptProvider = staffDeptProvider;
+        this.deptInfoProvider = deptInfoProvider;
         this.onlineSessionRegistry = onlineSessionRegistry;
         this.passwordManager = passwordManager;
         this.passwordPolicy = passwordPolicy;
@@ -318,7 +326,26 @@ public class AuthServiceImpl implements AuthService {
         return new UserSnapshotVO(loginUser.getUserId(), loginUser.getUsername(), loginUser.getDisplayName(),
                 loginUser.getRoleCodes(), permissions, resolveHospitals(loginUser.getHospitalIds()),
                 loginUser.getDefaultHospitalId(), resolveDefaultHospitalName(loginUser.getDefaultHospitalId()),
-                mustChange);
+                resolveDeptName(user), mustChange);
+    }
+
+    /**
+     * 当前用户所属科室：用户关联的员工档案 → 员工所属科室 → 科室名称；任一环节缺失时返回 {@code null}。
+     */
+    private String resolveDeptName(SysUserDO user) {
+        if (user == null || user.getStaffId() == null) {
+            return null;
+        }
+        StaffDeptProvider staffProvider = staffDeptProvider.getIfAvailable();
+        if (staffProvider == null) {
+            return null;
+        }
+        Long deptId = staffProvider.findDeptIdByStaffId(user.getStaffId());
+        if (deptId == null) {
+            return null;
+        }
+        DeptInfoProvider deptProvider = deptInfoProvider.getIfAvailable();
+        return deptProvider == null ? null : deptProvider.findNameById(deptId);
     }
 
     /**

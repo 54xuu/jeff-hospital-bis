@@ -15,6 +15,8 @@ import com.jeff.bis.system.security.SecuritySnapshotService;
 import com.jeff.bis.system.service.AuditLogService;
 import com.jeff.bis.system.service.HospitalInfoProvider;
 import com.jeff.bis.system.service.LoginLockService;
+import com.jeff.bis.system.spi.DeptInfoProvider;
+import com.jeff.bis.system.spi.StaffDeptProvider;
 import com.jeff.bis.system.vo.HospitalBrief;
 import com.jeff.bis.system.vo.LoginRequest;
 import com.jeff.bis.system.vo.UserSnapshotVO;
@@ -74,6 +76,10 @@ class AuthServiceImplTest {
     @Mock
     private ObjectProvider<HospitalInfoProvider> hospitalInfoProvider;
     @Mock
+    private ObjectProvider<StaffDeptProvider> staffDeptProvider;
+    @Mock
+    private ObjectProvider<DeptInfoProvider> deptInfoProvider;
+    @Mock
     private OnlineSessionRegistry onlineSessionRegistry;
     @Mock
     private PasswordManager passwordManager;
@@ -85,7 +91,8 @@ class AuthServiceImplTest {
     void setUp() {
         authService = new AuthServiceImpl(userMapper, PASSWORD_ENCODER, loginLockService, securitySnapshotService,
                 currentUserService, auditLogService, securityContextRepository, hospitalInfoProvider,
-                onlineSessionRegistry, passwordManager, new PasswordPolicy(new PasswordPolicyProperties()));
+                staffDeptProvider, deptInfoProvider, onlineSessionRegistry, passwordManager,
+                new PasswordPolicy(new PasswordPolicyProperties()));
         user = new SysUserDO();
         user.setId(USER_ID);
         user.setUsername(USERNAME);
@@ -264,6 +271,39 @@ class AuthServiceImplTest {
                 AuditRecord.AuditResult.FAILURE, "未授权该院区");
         assertThat(ActiveHospitalSession.get(request)).isNull();
         verify(onlineSessionRegistry, never()).register(anyString(), any(), anyString(), anyString());
+    }
+
+    @Test
+    void loginResolvesDeptNameFromStaffProfile() {
+        user.setStaffId(5001L);
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+        when(securitySnapshotService.loadLoginUser(USER_ID)).thenReturn(loginUser());
+        when(hospitalInfoProvider.getIfAvailable()).thenReturn(null);
+        StaffDeptProvider staffProvider = mock(StaffDeptProvider.class);
+        DeptInfoProvider deptProvider = mock(DeptInfoProvider.class);
+        when(staffDeptProvider.getIfAvailable()).thenReturn(staffProvider);
+        when(deptInfoProvider.getIfAvailable()).thenReturn(deptProvider);
+        when(staffProvider.findDeptIdByStaffId(5001L)).thenReturn(7001L);
+        when(deptProvider.findNameById(7001L)).thenReturn("检验科");
+
+        UserSnapshotVO snapshot = authService.login(new LoginRequest(USERNAME, RAW_PASSWORD),
+                new MockHttpServletRequest(), new MockHttpServletResponse());
+
+        assertThat(snapshot.deptName()).isEqualTo("检验科");
+    }
+
+    @Test
+    void loginWithoutStaffProfileHasNoDeptName() {
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+        when(securitySnapshotService.loadLoginUser(USER_ID)).thenReturn(loginUser());
+        when(hospitalInfoProvider.getIfAvailable()).thenReturn(null);
+
+        UserSnapshotVO snapshot = authService.login(new LoginRequest(USERNAME, RAW_PASSWORD),
+                new MockHttpServletRequest(), new MockHttpServletResponse());
+
+        assertThat(snapshot.deptName()).isNull();
     }
 
     @Test

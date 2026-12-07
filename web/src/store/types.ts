@@ -48,4 +48,6 @@ export type userType = {
   defaultHospitalId: string;
   /** 默认医院名称：登录页所选院区优先 */
   defaultHospitalName?: string;
+  /** 当前用户所属科室名称 */
+  deptName?: string;
 };

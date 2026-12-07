@@ -29,7 +29,8 @@ const emptySnapshot = (): userType => ({
   permissions: [],
   hospitals: [],
   defaultHospitalId: "",
-  defaultHospitalName: ""
+  defaultHospitalName: "",
+  deptName: ""
 });
 
 export const useUserStore = defineStore("pure-user", {
