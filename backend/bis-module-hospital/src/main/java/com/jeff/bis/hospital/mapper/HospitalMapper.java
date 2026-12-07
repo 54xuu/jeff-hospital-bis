@@ -15,12 +15,12 @@ import java.util.List;
 public interface HospitalMapper extends BaseMapper<HospitalDO> {
 
     /**
-     * 登录页匿名品牌：取排序第一的启用医院。
+     * 登录页匿名院区列表：全部启用的医院，按排序号升序。
      *
-     * <p>显式忽略医院数据范围：登录前没有登录态，且这里只暴露默认医院的名称与 Logo。
+     * <p>显式忽略医院数据范围：登录前没有登录态，且这里只暴露院区 ID、名称与 Logo。
      */
     @InterceptorIgnore(dataPermission = "true")
     @Select("SELECT ID, NAME, LOGO_URL FROM HOSPITAL "
             + "WHERE STATUS = 1 AND DELETED = 0 ORDER BY SORT_ORDER ASC, ID ASC")
-    List<HospitalDO> selectEnabledForBranding();
+    List<HospitalDO> selectEnabledForPublic();
 }

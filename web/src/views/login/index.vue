@@ -6,7 +6,7 @@ import { getConfig } from "@/config";
 import { useDataThemeChange } from "@/layout/hooks/useDataThemeChange";
 import { useUserStoreHook } from "@/store/modules/user";
 import BisBrandLogo from "@/components/BisBrandLogo/index.vue";
-import { getPublicBranding } from "@/api/modules/hospital";
+import { getPublicHospitals } from "@/api/modules/hospital";
 
 defineOptions({
   name: "Login"
@@ -41,10 +41,10 @@ onBeforeMount(() => {
 
 onMounted(async () => {
   try {
-    const branding = await getPublicBranding();
-    hospitalLogoUrl.value = branding?.logoUrl ?? "";
+    const hospitals = await getPublicHospitals();
+    hospitalLogoUrl.value = hospitals[0]?.logoUrl ?? "";
   } catch {
-    // 品牌接口不可用时静默回退默认 Logo，不阻塞登录
+    // 院区接口不可用时静默回退默认 Logo，不阻塞登录
     hospitalLogoUrl.value = "";
   }
 });

@@ -3,7 +3,7 @@ package com.jeff.bis.hospital.controller;
 import com.jeff.bis.framework.common.ApiResponse;
 import com.jeff.bis.hospital.service.HospitalService;
 import com.jeff.bis.hospital.storage.HospitalLogoStorage;
-import com.jeff.bis.hospital.vo.HospitalBrandingVO;
+import com.jeff.bis.hospital.vo.HospitalPublicVO;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -13,11 +13,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
+import java.util.List;
 
 /**
- * 登录前匿名品牌接口。
+ * 登录前匿名接口。
  *
- * <p>只暴露默认医院（排序第一的启用医院）的名称与 Logo，用于登录页品牌展示；
+ * <p>只暴露启用院区的 ID、名称与 Logo，供登录页院区下拉与品牌展示使用；
  * 不返回其它医院数据，也不返回任何业务信息。
  */
 @RestController
@@ -33,9 +34,9 @@ public class PublicBrandingController {
         this.logoStorage = logoStorage;
     }
 
-    @GetMapping("/branding")
-    public ApiResponse<HospitalBrandingVO> branding() {
-        return ApiResponse.success(hospitalService.branding());
+    @GetMapping("/hospitals")
+    public ApiResponse<List<HospitalPublicVO>> hospitals() {
+        return ApiResponse.success(hospitalService.listEnabledForLogin());
     }
 
     /**

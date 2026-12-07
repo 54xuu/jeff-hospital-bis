@@ -11,8 +11,8 @@ import com.jeff.bis.hospital.entity.HospitalDO;
 import com.jeff.bis.hospital.mapper.HospitalMapper;
 import com.jeff.bis.hospital.service.HospitalService;
 import com.jeff.bis.hospital.storage.HospitalLogoStorage;
-import com.jeff.bis.hospital.vo.HospitalBrandingVO;
 import com.jeff.bis.hospital.vo.HospitalPageQuery;
+import com.jeff.bis.hospital.vo.HospitalPublicVO;
 import com.jeff.bis.hospital.vo.HospitalSaveRequest;
 import com.jeff.bis.hospital.vo.HospitalVO;
 import com.jeff.bis.system.security.CurrentUserService;
@@ -203,13 +203,10 @@ public class HospitalServiceImpl implements HospitalService {
     }
 
     @Override
-    public HospitalBrandingVO branding() {
-        List<HospitalDO> hospitals = hospitalMapper.selectEnabledForBranding();
-        if (hospitals.isEmpty()) {
-            return new HospitalBrandingVO(null, null);
-        }
-        HospitalDO hospital = hospitals.get(0);
-        return new HospitalBrandingVO(hospital.getName(), hospital.getLogoUrl());
+    public List<HospitalPublicVO> listEnabledForLogin() {
+        return hospitalMapper.selectEnabledForPublic().stream()
+                .map(hospital -> new HospitalPublicVO(hospital.getId(), hospital.getName(), hospital.getLogoUrl()))
+                .toList();
     }
 
     /**

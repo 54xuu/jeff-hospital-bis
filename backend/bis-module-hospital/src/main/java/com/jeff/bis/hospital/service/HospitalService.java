@@ -1,8 +1,8 @@
 package com.jeff.bis.hospital.service;
 
 import com.jeff.bis.framework.common.PageResult;
-import com.jeff.bis.hospital.vo.HospitalBrandingVO;
 import com.jeff.bis.hospital.vo.HospitalPageQuery;
+import com.jeff.bis.hospital.vo.HospitalPublicVO;
 import com.jeff.bis.hospital.vo.HospitalSaveRequest;
 import com.jeff.bis.hospital.vo.HospitalVO;
 import org.springframework.web.multipart.MultipartFile;
@@ -50,7 +50,7 @@ public interface HospitalService {
     HospitalVO updateLogo(Long id, MultipartFile file);
 
     /**
-     * 登录页匿名品牌：排序第一的启用医院名称与 Logo。
+     * 登录页匿名院区列表：全部启用医院，按排序号升序。
      */
-    HospitalBrandingVO branding();
+    List<HospitalPublicVO> listEnabledForLogin();
 }

@@ -30,10 +30,11 @@ export interface HospitalItem {
   createTime?: string;
 }
 
-/** 登录页匿名品牌：默认医院名称与 Logo */
-export interface HospitalBranding {
-  hospitalName: string | null;
-  logoUrl: string | null;
+/** 登录页匿名院区选项：启用医院的 ID、名称与 Logo */
+export interface HospitalPublicItem {
+  id: string;
+  name: string;
+  logoUrl?: string | null;
 }
 
 /** 医院分页查询条件 */
@@ -80,6 +81,6 @@ export const uploadHospitalLogo = (id: string, file: File) => {
   });
 };
 
-/** 登录页匿名品牌：默认医院名称与 Logo（无需登录） */
-export const getPublicBranding = () =>
-  http.get<HospitalBranding>("/api/public/branding");
+/** 登录页匿名院区列表：全部启用医院（无需登录） */
+export const getPublicHospitals = () =>
+  http.get<Array<HospitalPublicItem>>("/api/public/hospitals");

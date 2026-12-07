@@ -11,8 +11,8 @@ import com.jeff.bis.framework.common.PageResult;
 import com.jeff.bis.hospital.entity.HospitalDO;
 import com.jeff.bis.hospital.mapper.HospitalMapper;
 import com.jeff.bis.hospital.storage.HospitalLogoStorage;
-import com.jeff.bis.hospital.vo.HospitalBrandingVO;
 import com.jeff.bis.hospital.vo.HospitalPageQuery;
+import com.jeff.bis.hospital.vo.HospitalPublicVO;
 import com.jeff.bis.hospital.vo.HospitalSaveRequest;
 import com.jeff.bis.hospital.vo.HospitalVO;
 import com.jeff.bis.system.security.CurrentUserService;
@@ -239,27 +239,27 @@ class HospitalServiceImplTest {
     }
 
     @Test
-    void brandingReturnsFirstEnabledHospital() {
+    void listEnabledForLoginReturnsAllEnabledHospitalsInOrder() {
         HospitalDO first = hospital(HOSPITAL_A);
         first.setLogoUrl("/api/public/hospital-logo/10?v=1");
         HospitalDO second = hospital(HOSPITAL_B);
         second.setLogoUrl("https://example.com/logo.png");
-        when(hospitalMapper.selectEnabledForBranding()).thenReturn(List.of(first, second));
+        when(hospitalMapper.selectEnabledForPublic()).thenReturn(List.of(first, second));
 
-        HospitalBrandingVO branding = hospitalService.branding();
+        List<HospitalPublicVO> hospitals = hospitalService.listEnabledForLogin();
 
-        assertThat(branding.hospitalName()).isEqualTo("医院10");
-        assertThat(branding.logoUrl()).isEqualTo("/api/public/hospital-logo/10?v=1");
+        assertThat(hospitals).hasSize(2);
+        assertThat(hospitals.get(0).id()).isEqualTo(HOSPITAL_A);
+        assertThat(hospitals.get(0).name()).isEqualTo("医院10");
+        assertThat(hospitals.get(0).logoUrl()).isEqualTo("/api/public/hospital-logo/10?v=1");
+        assertThat(hospitals.get(1).logoUrl()).isEqualTo("https://example.com/logo.png");
     }
 
     @Test
-    void brandingReturnsEmptyWhenNoEnabledHospital() {
-        when(hospitalMapper.selectEnabledForBranding()).thenReturn(List.of());
+    void listEnabledForLoginReturnsEmptyWhenNoEnabledHospital() {
+        when(hospitalMapper.selectEnabledForPublic()).thenReturn(List.of());
 
-        HospitalBrandingVO branding = hospitalService.branding();
-
-        assertThat(branding.hospitalName()).isNull();
-        assertThat(branding.logoUrl()).isNull();
+        assertThat(hospitalService.listEnabledForLogin()).isEmpty();
     }
 
     @Test
