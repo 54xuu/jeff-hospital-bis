@@ -21,6 +21,7 @@ const {
   onPanel,
   pureApp,
   username,
+  deptName,
   avatarText,
   toggleSideBar
 } = useNav();
@@ -53,7 +54,10 @@ const { t } = useTranslationLang();
       <el-dropdown trigger="click">
         <span class="el-dropdown-link navbar-bg-hover select-none">
           <span class="avatar-text">{{ avatarText }}</span>
-          <p v-if="username" class="dark:text-white">{{ username }}</p>
+          <span class="user-meta">
+            <span v-if="username" class="user-meta__name">{{ username }}</span>
+            <span v-if="deptName" class="user-meta__dept">{{ deptName }}</span>
+          </span>
         </span>
         <template #dropdown>
           <el-dropdown-menu class="logout">
@@ -109,22 +113,12 @@ const { t } = useTranslationLang();
 
     .el-dropdown-link {
       display: flex;
+      gap: 8px;
       align-items: center;
-      justify-content: space-around;
       height: 48px;
-      padding: 10px;
+      padding: 0 10px;
       color: #000000d9;
       cursor: pointer;
-
-      p {
-        font-size: 14px;
-      }
-
-      img {
-        width: 22px;
-        height: 22px;
-        border-radius: 50%;
-      }
     }
   }
 
@@ -152,15 +146,34 @@ const { t } = useTranslationLang();
 
 .avatar-text {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  font-size: 14px;
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--el-color-white);
   background: var(--el-color-primary);
   border-radius: 50%;
+}
+
+.user-meta {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 14px;
+  line-height: 1;
+  white-space: nowrap;
+
+  &__name {
+    font-weight: 500;
+  }
+
+  &__dept {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
 }
 
 .logout {

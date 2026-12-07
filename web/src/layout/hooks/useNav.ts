@@ -51,6 +51,9 @@ export function useNav() {
       : useUserStoreHook()?.displayName;
   });
 
+  /** 当前用户所属科室（为空时不显示） */
+  const deptName = computed(() => useUserStoreHook()?.deptName ?? "");
+
   const isCollapse = computed(() => {
     return !pureApp.getSidebarStatus;
   });
@@ -157,6 +160,7 @@ export function useNav() {
     isCollapse,
     pureApp,
     username,
+    deptName,
     avatarText,
     tooltipEffect
   };
