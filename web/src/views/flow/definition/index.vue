@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
-import BisPageHeader from "@/components/BisPageHeader/index.vue";
 import BisDataTable, {
   type BisTableColumn
 } from "@/components/BisDataTable/index.vue";
@@ -146,10 +145,6 @@ onMounted(loadData);
 
 <template>
   <div class="flow-page">
-    <BisPageHeader
-      title="流程定义"
-      description="按业务类型配置审核节点；节点按顺序执行，任一或全部通过可配置。基础系统不内置具体业务审批，业务模块接入后在此配置。"
-    />
     <el-card shadow="never">
       <div class="toolbar">
         <el-button @click="loadData">刷新</el-button>

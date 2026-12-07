@@ -2,7 +2,6 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import dayjs from "dayjs";
 import { ElMessageBox, type FormRules } from "element-plus";
-import BisPageHeader from "@/components/BisPageHeader/index.vue";
 import BisToolbar from "@/components/BisToolbar/index.vue";
 import BisDataTable, {
   type BisTableColumn
@@ -296,7 +295,6 @@ onMounted(async () => {
 
 <template>
   <div class="page">
-    <BisPageHeader title="角色管理" description="角色与权限码配置" />
     <el-card class="page-card">
       <BisToolbar
         :show-create="canSave"

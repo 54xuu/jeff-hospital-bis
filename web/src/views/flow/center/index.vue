@@ -2,7 +2,6 @@
 import { onMounted, reactive, ref } from "vue";
 import { ElMessageBox } from "element-plus";
 import dayjs from "dayjs";
-import BisPageHeader from "@/components/BisPageHeader/index.vue";
 import BisDataTable, {
   type BisTableColumn
 } from "@/components/BisDataTable/index.vue";
@@ -234,10 +233,6 @@ onMounted(loadData);
 
 <template>
   <div class="flow-page">
-    <BisPageHeader
-      title="流程中心"
-      description="待办、已办与我发起的单据；通过、驳回、撤回都在这里完成。基础系统不内置具体业务审批，业务模块接入后待办会出现在这里。"
-    />
     <el-card shadow="never">
       <el-tabs :model-value="activeTab" @tab-change="switchTab(activeTab)">
         <el-tab-pane label="我的待办" name="todo" />

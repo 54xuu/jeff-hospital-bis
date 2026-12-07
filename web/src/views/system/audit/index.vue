@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import dayjs from "dayjs";
-import BisPageHeader from "@/components/BisPageHeader/index.vue";
 import BisToolbar from "@/components/BisToolbar/index.vue";
 import BisDataTable, {
   type BisTableColumn
@@ -118,10 +117,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <BisPageHeader
-      title="审计日志"
-      description="登录、权限变更与患者数据访问记录，只读不可修改"
-    />
     <el-card class="page-card">
       <BisToolbar :show-create="false" @search="handleSearch">
         <el-input

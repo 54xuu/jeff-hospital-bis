@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import { ElMessageBox, type FormRules, type UploadFile } from "element-plus";
-import BisPageHeader from "@/components/BisPageHeader/index.vue";
 import BisToolbar from "@/components/BisToolbar/index.vue";
 import BisDataTable, {
   type BisTableColumn
@@ -275,7 +274,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <BisPageHeader title="医院管理" description="医院主数据，全系统顶层维度" />
     <el-card class="page-card">
       <BisToolbar
         :show-create="canSave"

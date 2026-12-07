@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import { ElMessageBox, type FormRules } from "element-plus";
-import BisPageHeader from "@/components/BisPageHeader/index.vue";
 import BisToolbar from "@/components/BisToolbar/index.vue";
 import BisDataTable, {
   type BisTableColumn
@@ -241,10 +240,6 @@ onMounted(async () => {
 
 <template>
   <div class="staff-page">
-    <BisPageHeader
-      title="员工管理"
-      description="维护院内职工档案；工号在同一医院内唯一，支持拼音码检索。"
-    />
     <el-card shadow="never">
       <BisToolbar>
         <el-select

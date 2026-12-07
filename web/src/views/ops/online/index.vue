@@ -2,7 +2,6 @@
 import { onMounted, ref } from "vue";
 import { ElMessageBox } from "element-plus";
 import dayjs from "dayjs";
-import BisPageHeader from "@/components/BisPageHeader/index.vue";
 import BisDataTable, {
   type BisTableColumn
 } from "@/components/BisDataTable/index.vue";
@@ -76,10 +75,6 @@ onMounted(loadData);
 
 <template>
   <div class="ops-page">
-    <BisPageHeader
-      title="在线用户"
-      description="当前有效的登录会话；强制下线后该用户下一次请求返回 401。"
-    />
     <el-card shadow="never">
       <div class="toolbar">
         <el-button @click="loadData">刷新</el-button>

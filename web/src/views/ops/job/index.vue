@@ -2,7 +2,6 @@
 import { onMounted, ref } from "vue";
 import { ElMessageBox } from "element-plus";
 import dayjs from "dayjs";
-import BisPageHeader from "@/components/BisPageHeader/index.vue";
 import BisDataTable, {
   type BisTableColumn
 } from "@/components/BisDataTable/index.vue";
@@ -128,10 +127,6 @@ onMounted(async () => {
 
 <template>
   <div class="ops-page">
-    <BisPageHeader
-      title="定时任务"
-      description="任务由后端按 Cron 扫描执行；执行结果写入任务日志。"
-    />
     <el-card shadow="never" class="mb-4">
       <BisDataTable
         :data="jobs"

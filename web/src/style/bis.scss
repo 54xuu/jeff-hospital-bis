@@ -5,9 +5,13 @@
   padding: 20px;
 }
 
-/* 列表页：页头 + el-card（工具栏 + 表格 + 分页） */
+/* 列表页：工具栏 + 表格 + 分页的卡片；页面首张卡片不再叠加顶部间距 */
 .page-card {
   margin-top: 16px;
+}
+
+.page > .page-card:first-child {
+  margin-top: 0;
 }
 
 /* 弹窗与抽屉内的表单控件统一占满一行，避免不同页面宽窄不一 */

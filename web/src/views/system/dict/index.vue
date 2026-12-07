@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessageBox, type FormRules } from "element-plus";
-import BisPageHeader from "@/components/BisPageHeader/index.vue";
 import BisToolbar from "@/components/BisToolbar/index.vue";
 import BisDataTable, {
   type BisTableColumn
@@ -270,11 +269,6 @@ onMounted(loadTypes);
 
 <template>
   <div class="dict-page">
-    <BisPageHeader
-      title="数据字典"
-      description="维护业务下拉使用的字典类型与字典值；停用后业务下拉立即不再显示。"
-    />
-
     <el-row :gutter="16">
       <el-col :xs="24" :md="9">
         <el-card shadow="never">

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import dayjs from "dayjs";
-import BisPageHeader from "@/components/BisPageHeader/index.vue";
 import BisToolbar from "@/components/BisToolbar/index.vue";
 import BisDataTable, {
   type BisTableColumn
@@ -69,10 +68,6 @@ onMounted(loadData);
 
 <template>
   <div class="ops-page">
-    <BisPageHeader
-      title="登录日志"
-      description="登录成功与失败记录（含客户端 IP），来自审计日志。"
-    />
     <el-card shadow="never">
       <BisToolbar>
         <el-input
