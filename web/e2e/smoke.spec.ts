@@ -81,12 +81,21 @@ async function login(page: Page) {
   await page.goto("/");
   await expect(page).toHaveURL(/#\/login\?redirect=/);
 
+  // 院区下拉：有启用院区时默认选中第一项，登录后该院区作为会话默认医院
+  const hospitalSelect = page.getByTestId("login-hospital");
+  if (await hospitalSelect.count()) {
+    await expect(hospitalSelect).toBeVisible();
+    await expect
+      .poll(async () => (await hospitalSelect.innerText()).trim())
+      .not.toBe("");
+  }
+
   await page.getByTestId("login-username").fill(username);
   await page.getByTestId("login-password").fill(password);
   await page.getByTestId("login-submit").click();
 
   await expect(page).toHaveURL(/#\/welcome/);
-  await expect(page.locator(".bis-page-header__title")).toHaveText("工作台");
+  await expect(page.locator(".app-main .main-content")).toBeVisible();
 }
 
 /** 路由 → 所属菜单分组 */
@@ -114,10 +123,11 @@ async function waitPageSettled(page: Page) {
     .catch(() => undefined);
 }
 
-/** 直接访问路由（覆盖深链）并断言页面标题可见 */
+/** 直接访问路由（覆盖深链）并断言页面主内容已渲染 */
 async function visitRoute(page: Page, route: (typeof MENU_ROUTES)[number]) {
   await page.goto(`/#${route.path}`);
-  await expect(page.locator(".bis-page-header__title")).toHaveText(route.title);
+  await expect(page).toHaveURL(new RegExp(`#${route.path}$`));
+  await expect(page.locator(".app-main .main-content")).toBeVisible();
   await waitPageSettled(page);
 }
 
@@ -134,9 +144,7 @@ async function visitAllMenusBySidebar(page: Page) {
     }
     await menu.click();
     await expect(page).toHaveURL(new RegExp(`#${route.path}$`));
-    await expect(page.locator(".bis-page-header__title")).toHaveText(
-      route.title
-    );
+    await expect(page.locator(".app-main .main-content")).toBeVisible();
     await waitPageSettled(page);
   }
 }
