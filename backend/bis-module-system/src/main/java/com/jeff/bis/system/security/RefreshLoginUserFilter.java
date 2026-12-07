@@ -45,9 +45,10 @@ public class RefreshLoginUserFilter extends OncePerRequestFilter {
                 && authentication.getPrincipal() instanceof LoginUser sessionUser) {
             try {
                 LoginUser fresh = securitySnapshotService.loadLoginUser(sessionUser.getUserId());
+                LoginUser active = applyActiveHospital(request, fresh);
                 SecurityContext context = SecurityContextHolder.createEmptyContext();
                 context.setAuthentication(new UsernamePasswordAuthenticationToken(
-                        fresh, null, fresh.getAuthorities()));
+                        active, null, active.getAuthorities()));
                 SecurityContextHolder.setContext(context);
             } catch (BizException ex) {
                 log.info("会话用户不可用，已使会话失效：userId={} reason={}", sessionUser.getUserId(), ex.getMessage());
@@ -60,5 +61,20 @@ public class RefreshLoginUserFilter extends OncePerRequestFilter {
             }
         }
         filterChain.doFilter(request, response);
+    }
+
+    /**
+     * 会话中选定的院区优先作为默认医院；已失去授权（或医院被删除）时清除选择并回落用户默认医院。
+     */
+    private LoginUser applyActiveHospital(HttpServletRequest request, LoginUser fresh) {
+        Long activeHospitalId = ActiveHospitalSession.get(request);
+        if (activeHospitalId == null) {
+            return fresh;
+        }
+        if (fresh.isSuperAdmin() || fresh.getHospitalIds().contains(activeHospitalId)) {
+            return fresh.withDefaultHospitalId(activeHospitalId);
+        }
+        ActiveHospitalSession.clear(request);
+        return fresh;
     }
 }

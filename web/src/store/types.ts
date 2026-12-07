@@ -46,4 +46,6 @@ export type userType = {
   permissions: Array<string>;
   hospitals: Array<HospitalBrief>;
   defaultHospitalId: string;
+  /** 默认医院名称：登录页所选院区优先 */
+  defaultHospitalName?: string;
 };

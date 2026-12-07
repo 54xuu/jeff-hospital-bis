@@ -5,6 +5,8 @@ import type { UserSnapshot } from "@/utils/auth";
 export interface LoginParams {
   username: string;
   password: string;
+  /** 登录页选择的院区 ID；不传时沿用默认医院 */
+  hospitalId?: string;
 }
 
 /** 登录（失败时后端返回 `code !== 0`，`msg` 为具体原因） */

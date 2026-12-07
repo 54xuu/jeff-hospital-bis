@@ -8,12 +8,14 @@ import com.jeff.bis.framework.security.PasswordPolicyProperties;
 import com.jeff.bis.framework.store.OnlineSessionRegistry;
 import com.jeff.bis.system.entity.SysUserDO;
 import com.jeff.bis.system.mapper.SysUserMapper;
+import com.jeff.bis.system.security.ActiveHospitalSession;
 import com.jeff.bis.system.security.CurrentUserService;
 import com.jeff.bis.system.security.LoginUser;
 import com.jeff.bis.system.security.SecuritySnapshotService;
 import com.jeff.bis.system.service.AuditLogService;
 import com.jeff.bis.system.service.HospitalInfoProvider;
 import com.jeff.bis.system.service.LoginLockService;
+import com.jeff.bis.system.vo.HospitalBrief;
 import com.jeff.bis.system.vo.LoginRequest;
 import com.jeff.bis.system.vo.UserSnapshotVO;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -222,6 +225,60 @@ class AuthServiceImplTest {
                 new MockHttpServletRequest(), new MockHttpServletResponse());
 
         assertThat(snapshot.mustChangePassword()).isTrue();
+    }
+
+    @Test
+    void loginWithAuthorizedHospitalUsesItAsDefaultHospital() {
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+        when(securitySnapshotService.loadLoginUser(USER_ID)).thenReturn(loginUser());
+        HospitalInfoProvider provider = mock(HospitalInfoProvider.class);
+        when(hospitalInfoProvider.getIfAvailable()).thenReturn(provider);
+        when(provider.findByIds(List.of(10L, 20L))).thenReturn(List.of(
+                new HospitalBrief(10L, "H001", "主院区", 1),
+                new HospitalBrief(20L, "H002", "西院区", 1)));
+        when(provider.findByIds(List.of(20L)))
+                .thenReturn(List.of(new HospitalBrief(20L, "H002", "西院区", 1)));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+
+        UserSnapshotVO snapshot = authService.login(new LoginRequest(USERNAME, RAW_PASSWORD, 20L), request,
+                new MockHttpServletResponse());
+
+        assertThat(snapshot.defaultHospitalId()).isEqualTo(20L);
+        assertThat(snapshot.defaultHospitalName()).isEqualTo("西院区");
+        assertThat(ActiveHospitalSession.get(request)).isEqualTo(20L);
+    }
+
+    @Test
+    void loginWithUnauthorizedHospitalIsRejected() {
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+        when(securitySnapshotService.loadLoginUser(USER_ID)).thenReturn(loginUser());
+        MockHttpServletRequest request = new MockHttpServletRequest();
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest(USERNAME, RAW_PASSWORD, 99L), request,
+                new MockHttpServletResponse()))
+                .isInstanceOf(BizException.class)
+                .hasMessage("未授权该院区");
+        verify(auditLogService).record(USERNAME, "auth:login", "user", String.valueOf(USER_ID),
+                AuditRecord.AuditResult.FAILURE, "未授权该院区");
+        assertThat(ActiveHospitalSession.get(request)).isNull();
+        verify(onlineSessionRegistry, never()).register(anyString(), any(), anyString(), anyString());
+    }
+
+    @Test
+    void loginWithoutHospitalKeepsUserDefaultHospital() {
+        when(loginLockService.remainingLockSeconds(USERNAME)).thenReturn(0L);
+        when(userMapper.selectOne(any())).thenReturn(user);
+        when(securitySnapshotService.loadLoginUser(USER_ID)).thenReturn(loginUser());
+        when(hospitalInfoProvider.getIfAvailable()).thenReturn(null);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+
+        UserSnapshotVO snapshot = authService.login(new LoginRequest(USERNAME, RAW_PASSWORD), request,
+                new MockHttpServletResponse());
+
+        assertThat(snapshot.defaultHospitalId()).isEqualTo(10L);
+        assertThat(ActiveHospitalSession.get(request)).isNull();
     }
 
     @Test
