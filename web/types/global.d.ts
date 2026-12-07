@@ -75,10 +75,12 @@ declare global {
    * @see {@link https://pure-admin.cn/pages/config/#platform-config-json}
    */
   interface PlatformConfigs {
-    /** 副标题（登录页与页脚展示） */
-    SubTitle?: string;
-    /** 登录页脚注 */
-    LoginFooter?: string;
+    /** 登录页左侧主标题下的定位句 */
+    LoginHeadline?: string;
+    /** 登录页左侧定位说明 */
+    LoginDescription?: string;
+    /** 登录页左侧功能要点 */
+    LoginFeatures?: Array<string>;
     /** 版权方（页脚展示） */
     Copyright?: string;
     /** 作者（页脚展示） */
