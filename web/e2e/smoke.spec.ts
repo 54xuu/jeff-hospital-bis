@@ -81,14 +81,8 @@ async function login(page: Page) {
   await page.goto("/");
   await expect(page).toHaveURL(/#\/login\?redirect=/);
 
-  // 院区下拉：有启用院区时默认选中第一项，登录后该院区作为会话默认医院
-  const hospitalSelect = page.getByTestId("login-hospital");
-  if (await hospitalSelect.count()) {
-    await expect(hospitalSelect).toBeVisible();
-    await expect
-      .poll(async () => (await hospitalSelect.innerText()).trim())
-      .not.toBe("");
-  }
+  // 院区不再由登录页选择：页面不应出现院区下拉，登录后按员工档案科室推导「医院 · 院区」
+  await expect(page.getByTestId("login-hospital")).toHaveCount(0);
 
   await page.getByTestId("login-username").fill(username);
   await page.getByTestId("login-password").fill(password);
@@ -96,6 +90,8 @@ async function login(page: Page) {
 
   await expect(page).toHaveURL(/#\/welcome/);
   await expect(page.locator(".app-main .main-content")).toBeVisible();
+  // 首页展示「医院 · 院区」归属（超级管理员无员工档案时显示「全部院区」）
+  await expect(page.locator(".welcome__meta")).toContainText("当前机构");
 }
 
 /** 路由 → 所属菜单分组 */

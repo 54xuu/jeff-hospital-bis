@@ -46,8 +46,10 @@ export type userType = {
   permissions: Array<string>;
   hospitals: Array<HospitalBrief>;
   defaultHospitalId: string;
-  /** 默认医院名称：登录页所选院区优先 */
+  /** 默认院区名称：优先取员工档案科室所在院区 */
   defaultHospitalName?: string;
+  /** 默认院区所属医院名称，用于展示「医院 · 院区」 */
+  orgName?: string;
   /** 当前用户所属科室名称 */
   deptName?: string;
 };

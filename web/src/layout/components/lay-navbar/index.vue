@@ -22,6 +22,7 @@ const {
   pureApp,
   username,
   deptName,
+  orgCampusText,
   avatarText,
   toggleSideBar
 } = useNav();
@@ -56,6 +57,9 @@ const { t } = useTranslationLang();
           <span class="avatar-text">{{ avatarText }}</span>
           <span class="user-meta">
             <span v-if="username" class="user-meta__name">{{ username }}</span>
+            <span v-if="orgCampusText" class="user-meta__org">{{
+              orgCampusText
+            }}</span>
             <span v-if="deptName" class="user-meta__dept">{{ deptName }}</span>
           </span>
         </span>
@@ -170,6 +174,7 @@ const { t } = useTranslationLang();
     font-weight: 500;
   }
 
+  &__org,
   &__dept {
     font-size: 12px;
     color: var(--el-text-color-secondary);

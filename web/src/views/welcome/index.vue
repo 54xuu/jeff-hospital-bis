@@ -34,15 +34,16 @@ const roleText = computed(() => {
   return userStore.roleCodes.length ? userStore.roleCodes.join("、") : "—";
 });
 const deptName = computed(() => userStore.deptName || "");
-/** 当前院区：登录页选择院区优先；超级管理员未选择时不限院区 */
+/** 当前机构：医院 · 院区（按员工档案科室推导）；超级管理员无归属时显示全部院区 */
 const hospitalText = computed(() => {
-  if (userStore.defaultHospitalName) return userStore.defaultHospitalName;
-  if (userStore.defaultHospitalId) {
-    const matched = userStore.hospitals.find(
-      item => item.id === userStore.defaultHospitalId
-    );
-    return matched?.name ?? "—";
-  }
+  const campus =
+    userStore.defaultHospitalName ||
+    userStore.hospitals.find(item => item.id === userStore.defaultHospitalId)
+      ?.name ||
+    "";
+  const org = userStore.orgName || "";
+  if (org && campus) return `${org} · ${campus}`;
+  if (campus || org) return campus || org;
   return userStore.permissions.includes(allPerms) ? "全部院区" : "未授权";
 });
 
@@ -221,7 +222,7 @@ onMounted(async () => {
           <span v-if="deptName" class="welcome__divider">·</span>
           <span v-if="deptName">{{ deptName }}</span>
           <span class="welcome__divider">·</span>
-          <span>当前院区：{{ hospitalText }}</span>
+          <span>当前机构：{{ hospitalText }}</span>
         </p>
       </div>
       <p class="welcome__login">最近登录：{{ lastLoginText }}</p>

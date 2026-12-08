@@ -54,6 +54,14 @@ export function useNav() {
   /** 当前用户所属科室（为空时不显示） */
   const deptName = computed(() => useUserStoreHook()?.deptName ?? "");
 
+  /** 医院 · 院区（按员工档案科室推导，为空时不显示） */
+  const orgCampusText = computed(() => {
+    const org = useUserStoreHook()?.orgName ?? "";
+    const campus = useUserStoreHook()?.defaultHospitalName ?? "";
+    if (org && campus) return `${org} · ${campus}`;
+    return campus || org;
+  });
+
   const isCollapse = computed(() => {
     return !pureApp.getSidebarStatus;
   });
@@ -161,6 +169,7 @@ export function useNav() {
     pureApp,
     username,
     deptName,
+    orgCampusText,
     avatarText,
     tooltipEffect
   };

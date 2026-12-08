@@ -30,6 +30,7 @@ const emptySnapshot = (): userType => ({
   hospitals: [],
   defaultHospitalId: "",
   defaultHospitalName: "",
+  orgName: "",
   deptName: ""
 });
 
