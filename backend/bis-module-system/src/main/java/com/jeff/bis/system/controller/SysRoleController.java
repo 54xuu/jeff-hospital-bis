@@ -1,8 +1,12 @@
 package com.jeff.bis.system.controller;
 
 import com.jeff.bis.framework.common.ApiResponse;
+import com.jeff.bis.system.constant.SystemPermissions;
+import com.jeff.bis.system.service.RoleOrgService;
 import com.jeff.bis.system.service.SysRoleService;
 import com.jeff.bis.system.vo.GrantableVO;
+import com.jeff.bis.system.vo.RoleOrgItem;
+import com.jeff.bis.system.vo.RoleOrgSaveRequest;
 import com.jeff.bis.system.vo.SysRoleSaveRequest;
 import com.jeff.bis.system.vo.SysRoleVO;
 import jakarta.validation.Valid;
@@ -26,9 +30,11 @@ import java.util.List;
 public class SysRoleController {
 
     private final SysRoleService sysRoleService;
+    private final RoleOrgService roleOrgService;
 
-    public SysRoleController(SysRoleService sysRoleService) {
+    public SysRoleController(SysRoleService sysRoleService, RoleOrgService roleOrgService) {
         this.sysRoleService = sysRoleService;
+        this.roleOrgService = roleOrgService;
     }
 
     @GetMapping("/list")
@@ -64,5 +70,24 @@ public class SysRoleController {
     public ApiResponse<Void> delete(@PathVariable Long id) {
         sysRoleService.delete(id);
         return ApiResponse.success();
+    }
+
+    /**
+     * 角色绑定的数据范围（医院 / 院区 / 科室）。
+     */
+    @GetMapping("/{id}/orgs")
+    @PreAuthorize("hasAuthority('" + SystemPermissions.ROLE_LIST + "')")
+    public ApiResponse<List<RoleOrgItem>> listOrgs(@PathVariable Long id) {
+        return ApiResponse.success(roleOrgService.listByRole(id));
+    }
+
+    /**
+     * 保存角色数据范围：全量替换，要求所有机构同属一家医院。
+     */
+    @PutMapping("/{id}/orgs")
+    @PreAuthorize("hasAuthority('" + SystemPermissions.ROLE_ORG + "')")
+    public ApiResponse<List<RoleOrgItem>> saveOrgs(@PathVariable Long id,
+                                                   @Valid @RequestBody RoleOrgSaveRequest request) {
+        return ApiResponse.success(roleOrgService.save(id, request.orgs()));
     }
 }

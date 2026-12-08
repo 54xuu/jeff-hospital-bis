@@ -29,6 +29,7 @@ class HospitalDataPermissionInterceptorTest {
     void setUp() {
         registry.registerIsolated("DEPT", "HOSPITAL_ID");
         registry.registerIsolated("HOSPITAL", "ID");
+        registry.registerIsolatedWithDept("PATIENT", "HOSPITAL_ID", "DEPT_ID");
         registry.registerGlobal("SYS_USER");
         interceptor = interceptorFor(List.of(11L, 22L));
     }
@@ -91,6 +92,73 @@ class HospitalDataPermissionInterceptorTest {
     }
 
     @Test
+    void deptRestrictedScopeNarrowsToDept() throws Exception {
+        PlainSelect select = plainSelect("SELECT id FROM PATIENT WHERE deleted = 0");
+
+        interceptorForScope(new HospitalScopeProvider.HospitalScope(List.of(11L, 22L), List.of(31L, 32L), true))
+                .setWhere(select, "test");
+
+        assertThat(select.getWhere().toString())
+                .contains("HOSPITAL_ID IN (11, 22)")
+                .contains("DEPT_ID IN (31, 32)");
+    }
+
+    @Test
+    void deptConditionIsAliasQualified() throws Exception {
+        PlainSelect select = plainSelect("SELECT p.id FROM PATIENT p WHERE p.deleted = 0");
+
+        interceptorForScope(new HospitalScopeProvider.HospitalScope(List.of(11L), List.of(31L), true))
+                .setWhere(select, "test");
+
+        assertThat(select.getWhere().toString())
+                .contains("p.HOSPITAL_ID IN (11)")
+                .contains("p.DEPT_ID IN (31)");
+    }
+
+    @Test
+    void deptConditionIsSkippedWhenScopeIsCampusLevel() throws Exception {
+        PlainSelect select = plainSelect("SELECT id FROM PATIENT");
+
+        interceptorForScope(new HospitalScopeProvider.HospitalScope(List.of(11L, 22L), List.of(31L), false))
+                .setWhere(select, "test");
+
+        assertThat(select.getWhere().toString())
+                .contains("HOSPITAL_ID IN (11, 22)")
+                .doesNotContain("DEPT_ID");
+    }
+
+    @Test
+    void emptyDeptSetSeesNothing() throws Exception {
+        PlainSelect select = plainSelect("SELECT id FROM PATIENT");
+
+        interceptorForScope(new HospitalScopeProvider.HospitalScope(List.of(11L), List.of(), true))
+                .setWhere(select, "test");
+
+        assertThat(select.getWhere().toString()).contains("HOSPITAL_ID IN (11)").contains("1 = 0");
+    }
+
+    @Test
+    void tableWithoutDeptColumnIgnoresDeptRestriction() throws Exception {
+        PlainSelect select = plainSelect(DEPT);
+
+        interceptorForScope(new HospitalScopeProvider.HospitalScope(List.of(11L), List.of(31L), true))
+                .setWhere(select, "test");
+
+        assertThat(select.getWhere().toString())
+                .contains("HOSPITAL_ID IN (11)")
+                .doesNotContain("DEPT_ID IN");
+    }
+
+    @Test
+    void deptRestrictedUpdateIsRewritten() {
+        String rewritten = interceptorForScope(
+                new HospitalScopeProvider.HospitalScope(List.of(11L), List.of(31L), true))
+                .rewriteWriteStatement("UPDATE PATIENT SET name = ? WHERE id = ?");
+
+        assertThat(rewritten).contains("HOSPITAL_ID IN (11)").contains("DEPT_ID IN (31)").contains("id = ?");
+    }
+
+    @Test
     void unregisteredTableFailsLoudly() throws Exception {
         PlainSelect select = plainSelect("SELECT id FROM NEW_TABLE");
 
@@ -129,6 +197,10 @@ class HospitalDataPermissionInterceptorTest {
                 ? () -> null
                 : () -> new HospitalScopeProvider.HospitalScope(hospitalIds);
         return new HospitalDataPermissionInterceptor(registry, provider);
+    }
+
+    private HospitalDataPermissionInterceptor interceptorForScope(HospitalScopeProvider.HospitalScope scope) {
+        return new HospitalDataPermissionInterceptor(registry, () -> scope);
     }
 
     private static PlainSelect plainSelect(String sql) throws Exception {

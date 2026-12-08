@@ -29,6 +29,8 @@ public final class LoginUser implements UserDetails, Serializable {
     private final List<String> authorityCodes;
     private final List<Long> hospitalIds;
     private final Long defaultHospitalId;
+    private final List<Long> deptIds;
+    private final boolean deptRestricted;
 
     public LoginUser(Long userId,
                      String username,
@@ -38,6 +40,20 @@ public final class LoginUser implements UserDetails, Serializable {
                      List<String> authorityCodes,
                      List<Long> hospitalIds,
                      Long defaultHospitalId) {
+        this(userId, username, displayName, roleCodes, permissions, authorityCodes, hospitalIds, defaultHospitalId,
+                List.of(), false);
+    }
+
+    public LoginUser(Long userId,
+                     String username,
+                     String displayName,
+                     List<String> roleCodes,
+                     List<String> permissions,
+                     List<String> authorityCodes,
+                     List<Long> hospitalIds,
+                     Long defaultHospitalId,
+                     List<Long> deptIds,
+                     boolean deptRestricted) {
         this.userId = userId;
         this.username = username;
         this.displayName = displayName;
@@ -46,6 +62,8 @@ public final class LoginUser implements UserDetails, Serializable {
         this.authorityCodes = List.copyOf(authorityCodes);
         this.hospitalIds = List.copyOf(hospitalIds);
         this.defaultHospitalId = defaultHospitalId;
+        this.deptIds = List.copyOf(deptIds);
+        this.deptRestricted = deptRestricted;
     }
 
     @Override
@@ -101,11 +119,25 @@ public final class LoginUser implements UserDetails, Serializable {
     }
 
     /**
+     * 生效的科室范围（含子科室）；{@link #isDeptRestricted()} 为 false 时不参与过滤。
+     */
+    public List<Long> getDeptIds() {
+        return deptIds;
+    }
+
+    /**
+     * 是否把范围收窄到科室：角色只绑定了科室时为 true。
+     */
+    public boolean isDeptRestricted() {
+        return deptRestricted;
+    }
+
+    /**
      * 以指定院区作为默认医院的新实例：登录页选择院区后、以及每个请求按会话院区覆盖时使用。
      */
     public LoginUser withDefaultHospitalId(Long hospitalId) {
         return new LoginUser(userId, username, displayName, roleCodes, permissions, authorityCodes, hospitalIds,
-                hospitalId);
+                hospitalId, deptIds, deptRestricted);
     }
 
     public boolean isSuperAdmin() {

@@ -13,8 +13,8 @@ public class FlowModuleConfig {
     @Bean
     public HospitalScopeContributor flowHospitalScopeContributor() {
         return registry -> {
-            registry.registerIsolated("WF_INSTANCE", "HOSPITAL_ID");
-            registry.registerIsolated("WF_TASK", "HOSPITAL_ID");
+            registry.registerIsolatedWithDept("WF_INSTANCE", "HOSPITAL_ID", "DEPT_ID");
+            registry.registerIsolatedWithDept("WF_TASK", "HOSPITAL_ID", "DEPT_ID");
             registry.registerGlobal("WF_DEFINITION", "WF_NODE");
         };
     }

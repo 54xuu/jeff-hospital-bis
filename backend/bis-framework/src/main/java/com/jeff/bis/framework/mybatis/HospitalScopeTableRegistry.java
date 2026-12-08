@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class HospitalScopeTableRegistry {
 
     private final Map<String, String> isolatedTables = new ConcurrentHashMap<>();
+    private final Map<String, String> deptColumns = new ConcurrentHashMap<>();
     private final Set<String> globalTables = ConcurrentHashMap.newKeySet();
 
     /**
@@ -32,6 +33,18 @@ public class HospitalScopeTableRegistry {
      */
     public void registerIsolated(String table, String scopeColumn) {
         isolatedTables.put(normalize(table), normalize(scopeColumn));
+    }
+
+    /**
+     * 登记按医院隔离、同时支持科室级收窄的表。
+     *
+     * @param table       表名（不区分大小写）
+     * @param scopeColumn 院区范围列，通常是 {@code HOSPITAL_ID}
+     * @param deptColumn  科室范围列：科室表用主键 {@code ID}，业务表用 {@code DEPT_ID}
+     */
+    public void registerIsolatedWithDept(String table, String scopeColumn, String deptColumn) {
+        isolatedTables.put(normalize(table), normalize(scopeColumn));
+        deptColumns.put(normalize(table), normalize(deptColumn));
     }
 
     /**
@@ -60,6 +73,17 @@ public class HospitalScopeTableRegistry {
         throw new IllegalStateException("数据范围未登记：表 " + name
                 + " 既不是隔离表也不是全局表。带医院范围的表请通过 HospitalScopeContributor 登记（通常是 HOSPITAL_ID 列），"
                 + "与医院无关的表登记为全局表。");
+    }
+
+    /**
+     * 隔离表的科室范围列；未登记科室列或全局表返回 {@code null}。
+     */
+    public String deptColumn(String table) {
+        String name = normalize(table);
+        if (globalTables.contains(name) || !isolatedTables.containsKey(name)) {
+            return null;
+        }
+        return deptColumns.get(name);
     }
 
     public boolean isRegistered(String table) {

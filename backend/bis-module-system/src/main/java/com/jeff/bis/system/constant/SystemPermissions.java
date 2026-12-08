@@ -19,6 +19,8 @@ public final class SystemPermissions {
     public static final String ROLE_LIST = "system:role:list";
     public static final String ROLE_SAVE = "system:role:save";
     public static final String ROLE_DELETE = "system:role:delete";
+    /** 配置角色可访问的医院、院区与科室（数据范围） */
+    public static final String ROLE_ORG = "system:role:org";
     public static final String AUDIT_LIST = "system:audit:list";
 
     /**

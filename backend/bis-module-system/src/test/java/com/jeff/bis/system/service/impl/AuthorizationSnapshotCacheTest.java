@@ -177,7 +177,7 @@ class AuthorizationSnapshotCacheTest {
 
     private static Snapshot snapshot(String roleCode) {
         return new Snapshot(List.of(roleCode), List.of("patient:list"), List.of("ROLE_" + roleCode, "patient:list"),
-                List.of(30L), 30L);
+                List.of(30L), 30L, List.of(), false);
     }
 
     private static SysUserRoleDO userRole(Long userId, Long roleId) {

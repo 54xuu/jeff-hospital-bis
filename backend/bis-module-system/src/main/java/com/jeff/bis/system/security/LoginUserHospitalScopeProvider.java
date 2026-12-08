@@ -22,7 +22,7 @@ public class LoginUserHospitalScopeProvider implements HospitalScopeProvider {
     public HospitalScope currentScope() {
         return currentUserService.currentUser()
                 .filter(user -> !user.isSuperAdmin())
-                .map(user -> new HospitalScope(user.getHospitalIds()))
+                .map(user -> new HospitalScope(user.getHospitalIds(), user.getDeptIds(), user.isDeptRestricted()))
                 .orElse(null);
     }
 }

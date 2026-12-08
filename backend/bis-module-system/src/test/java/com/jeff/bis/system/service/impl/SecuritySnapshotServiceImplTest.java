@@ -15,6 +15,8 @@ import com.jeff.bis.system.mapper.SysUserHospitalMapper;
 import com.jeff.bis.system.mapper.SysUserMapper;
 import com.jeff.bis.system.mapper.SysUserRoleMapper;
 import com.jeff.bis.system.security.LoginUser;
+import com.jeff.bis.system.security.OrgScope;
+import com.jeff.bis.system.security.OrgScopeCalculator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +28,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -53,6 +56,8 @@ class SecuritySnapshotServiceImplTest {
     private SysUserHospitalMapper userHospitalMapper;
     @Mock
     private SysPermissionMapper permissionMapper;
+    @Mock
+    private OrgScopeCalculator orgScopeCalculator;
 
     private AuthorizationSnapshotCache snapshotCache;
 
@@ -62,7 +67,10 @@ class SecuritySnapshotServiceImplTest {
     void setUp() {
         snapshotCache = new AuthorizationSnapshotCache(userRoleMapper);
         securitySnapshotService = new SecuritySnapshotServiceImpl(userMapper, userRoleMapper, roleMapper,
-                rolePermissionMapper, userHospitalMapper, permissionMapper, snapshotCache);
+                rolePermissionMapper, userHospitalMapper, permissionMapper, snapshotCache, orgScopeCalculator);
+        // 本测试聚焦快照读取与缓存；范围计算单独由 OrgScopeCalculatorTest 覆盖
+        lenient().when(orgScopeCalculator.calculate(any(), any())).thenAnswer(invocation ->
+                new OrgScope(invocation.getArgument(1), List.of(), false));
     }
 
     @Test

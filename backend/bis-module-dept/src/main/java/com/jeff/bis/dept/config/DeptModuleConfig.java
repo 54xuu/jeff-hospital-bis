@@ -11,10 +11,10 @@ import org.springframework.context.annotation.Configuration;
 public class DeptModuleConfig {
 
     /**
-     * 科室表按 {@code HOSPITAL_ID} 隔离。
+     * 科室表按 {@code HOSPITAL_ID} 隔离，并支持科室级收窄（科室自身用主键 {@code ID}）。
      */
     @Bean
     public HospitalScopeContributor deptHospitalScopeContributor() {
-        return registry -> registry.registerIsolated("DEPT", "HOSPITAL_ID");
+        return registry -> registry.registerIsolatedWithDept("DEPT", "HOSPITAL_ID", "ID");
     }
 }

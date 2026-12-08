@@ -163,15 +163,29 @@ public class HospitalDataPermissionInterceptor extends DataPermissionInterceptor
         if (scope == null) {
             return null;
         }
-        List<Long> hospitalIds = scope.hospitalIds();
+        // 一个院区都没有授权时查不到任何数据，而不是不加条件
+        String hospitalCondition = inCondition(table, column, scope.hospitalIds());
+        String deptColumn = registry.deptColumn(table.getName());
+        if (deptColumn == null || !scope.deptRestricted()) {
+            return hospitalCondition;
+        }
+        // 角色只绑定了科室：在院区条件之上再收窄到科室（含子科室）
+        String deptCondition = inCondition(table, deptColumn, scope.deptIds());
+        return hospitalCondition + " AND " + deptCondition;
+    }
+
+    /**
+     * 生成 {@code <列> IN (...)}；集合为空时返回恒假条件。
+     */
+    private static String inCondition(Table table, String column, List<Long> values) {
+        if (values.isEmpty()) {
+            return "1 = 0";
+        }
         String qualifiedColumn = table.getAlias() == null
                 ? column
                 : table.getAlias().getName() + "." + column;
-        // 一个医院都没授权时查不到任何数据，而不是不加条件
-        return hospitalIds.isEmpty()
-                ? "1 = 0"
-                : qualifiedColumn + " IN (" + hospitalIds.stream()
-                        .map(String::valueOf).collect(Collectors.joining(", ")) + ")";
+        return qualifiedColumn + " IN (" + values.stream()
+                .map(String::valueOf).collect(Collectors.joining(", ")) + ")";
     }
 
     /**

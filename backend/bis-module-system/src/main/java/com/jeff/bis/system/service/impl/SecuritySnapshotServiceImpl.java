@@ -17,6 +17,8 @@ import com.jeff.bis.system.mapper.SysUserHospitalMapper;
 import com.jeff.bis.system.mapper.SysUserMapper;
 import com.jeff.bis.system.mapper.SysUserRoleMapper;
 import com.jeff.bis.system.security.LoginUser;
+import com.jeff.bis.system.security.OrgScope;
+import com.jeff.bis.system.security.OrgScopeCalculator;
 import com.jeff.bis.system.security.SecuritySnapshotService;
 import com.jeff.bis.system.service.impl.AuthorizationSnapshotCache.Snapshot;
 import org.springframework.stereotype.Service;
@@ -42,6 +44,7 @@ public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
     private final SysUserHospitalMapper userHospitalMapper;
     private final SysPermissionMapper permissionMapper;
     private final AuthorizationSnapshotCache snapshotCache;
+    private final OrgScopeCalculator orgScopeCalculator;
 
     public SecuritySnapshotServiceImpl(SysUserMapper userMapper,
                                        SysUserRoleMapper userRoleMapper,
@@ -49,7 +52,8 @@ public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
                                        SysRolePermissionMapper rolePermissionMapper,
                                        SysUserHospitalMapper userHospitalMapper,
                                        SysPermissionMapper permissionMapper,
-                                       AuthorizationSnapshotCache snapshotCache) {
+                                       AuthorizationSnapshotCache snapshotCache,
+                                       OrgScopeCalculator orgScopeCalculator) {
         this.userMapper = userMapper;
         this.userRoleMapper = userRoleMapper;
         this.roleMapper = roleMapper;
@@ -57,6 +61,7 @@ public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
         this.userHospitalMapper = userHospitalMapper;
         this.permissionMapper = permissionMapper;
         this.snapshotCache = snapshotCache;
+        this.orgScopeCalculator = orgScopeCalculator;
     }
 
     @Override
@@ -68,7 +73,7 @@ public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
         Snapshot snapshot = snapshotCache.get(userId, this::loadAuthorization);
         return new LoginUser(userId, user.getUsername(), user.getDisplayName(), snapshot.roleCodes(),
                 snapshot.permissions(), snapshot.authorityCodes(), snapshot.hospitalIds(),
-                snapshot.defaultHospitalId());
+                snapshot.defaultHospitalId(), snapshot.deptIds(), snapshot.deptRestricted());
     }
 
     /**
@@ -87,13 +92,16 @@ public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
                 : rolePermissionMapper.selectList(new LambdaQueryWrapper<SysRolePermissionDO>()
                         .in(SysRolePermissionDO::getRoleId, enabledRoleIds))
                 .stream().map(SysRolePermissionDO::getPermissionCode).distinct().sorted().toList();
-        List<Long> hospitalIds = userHospitalMapper.selectList(new LambdaQueryWrapper<SysUserHospitalDO>()
+        List<Long> authorizedHospitalIds = userHospitalMapper.selectList(new LambdaQueryWrapper<SysUserHospitalDO>()
                         .eq(SysUserHospitalDO::getUserId, userId)
                         .orderByAsc(SysUserHospitalDO::getHospitalId))
                 .stream().map(SysUserHospitalDO::getHospitalId).toList();
+        // 严格模式：角色机构范围与授权院区取交集；角色未绑定机构时为空
+        OrgScope orgScope = orgScopeCalculator.calculate(enabledRoleIds, authorizedHospitalIds);
+        List<Long> hospitalIds = orgScope.campusIds();
         Long defaultHospitalId = hospitalIds.isEmpty() ? null : hospitalIds.get(0);
         return new Snapshot(roleCodes, permissions, buildAuthorityCodes(roleCodes, permissions), hospitalIds,
-                defaultHospitalId);
+                defaultHospitalId, orgScope.deptIds(), orgScope.deptRestricted());
     }
 
     /**

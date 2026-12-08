@@ -104,18 +104,22 @@ public class AuthorizationSnapshotCache {
     }
 
     /**
-     * 用户的授权部分：角色、权限码、服务端校验用的权限集合、授权医院。
+     * 用户的授权部分：角色、权限码、服务端校验用的权限集合、生效院区范围与科室范围。
      *
      * @param roleCodes        启用的角色编码
      * @param permissions      角色授予的原始权限码
      * @param authorityCodes   服务端校验用：权限码 + {@code ROLE_角色编码}，超级管理员展开权限码目录
-     * @param hospitalIds      授权医院
-     * @param defaultHospitalId 默认医院
+     * @param hospitalIds      生效院区（角色机构范围与授权院区的交集）
+     * @param defaultHospitalId 默认院区
+     * @param deptIds          限定科室（含子科室）
+     * @param deptRestricted   是否收窄到科室
      */
     public record Snapshot(List<String> roleCodes,
                            List<String> permissions,
                            List<String> authorityCodes,
                            List<Long> hospitalIds,
-                           Long defaultHospitalId) {
+                           Long defaultHospitalId,
+                           List<Long> deptIds,
+                           boolean deptRestricted) {
     }
 }
