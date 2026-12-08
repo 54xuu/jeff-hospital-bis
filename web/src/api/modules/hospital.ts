@@ -5,10 +5,12 @@ import {
   type PageResult
 } from "@/api/http";
 
-/** 医院 */
+/** 医院（院区） */
 export interface HospitalItem {
   /** 雪花 ID */
   id: string;
+  /** 所属医院（顶层组织机构）ID */
+  orgId?: string;
   /** 医院编码（唯一） */
   code: string;
   name: string;
