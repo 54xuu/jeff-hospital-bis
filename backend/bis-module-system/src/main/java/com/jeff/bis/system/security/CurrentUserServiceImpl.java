@@ -14,14 +14,17 @@ import java.util.Optional;
 
 /**
  * 基于安全上下文的当前用户实现。
+ *
+ * <p>{@code SysUserMapper} 用 {@link ObjectProvider} 延迟获取：本类位于数据范围拦截器的依赖链上
+ * （拦截器 → 范围提供方 → 本类），直接注入会与 MyBatis 的 SqlSession 形成循环依赖。
  */
 @Service
 public class CurrentUserServiceImpl implements CurrentUserService {
 
-    private final SysUserMapper userMapper;
+    private final ObjectProvider<SysUserMapper> userMapper;
     private final ObjectProvider<StaffDeptProvider> staffDeptProvider;
 
-    public CurrentUserServiceImpl(SysUserMapper userMapper,
+    public CurrentUserServiceImpl(ObjectProvider<SysUserMapper> userMapper,
                                   ObjectProvider<StaffDeptProvider> staffDeptProvider) {
         this.userMapper = userMapper;
         this.staffDeptProvider = staffDeptProvider;
@@ -53,7 +56,7 @@ public class CurrentUserServiceImpl implements CurrentUserService {
         if (current == null) {
             return null;
         }
-        SysUserDO row = userMapper.selectById(current.getUserId());
+        SysUserDO row = userMapper.getObject().selectById(current.getUserId());
         if (row == null || row.getStaffId() == null) {
             return null;
         }
