@@ -28,6 +28,7 @@ public class SystemModuleConfig {
                 "SYS_ROLE_PERMISSION",
                 "SYS_USER_ROLE",
                 "SYS_USER_HOSPITAL",
+                "SYS_ROLE_ORG",
                 "SYS_AUDIT_LOG",
                 "SYS_USER_PASSWORD_HISTORY",
                 "SYS_DICT_TYPE",
