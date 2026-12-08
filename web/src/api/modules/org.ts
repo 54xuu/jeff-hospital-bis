@@ -73,3 +73,18 @@ export const uploadOrgLogo = (id: string, file: File) => {
     headers: { "Content-Type": "multipart/form-data" }
   });
 };
+
+/** 树节点唯一键：机构类型 + ID，避免不同层级 ID 冲突 */
+export const orgNodeKey = (type: OrgNodeType, id: string) => `${type}:${id}`;
+
+/** 展平三级树为「类型:ID → 名称」映射，用于数据范围回显 */
+export function flattenOrgNames(
+  nodes: Array<OrgTreeNode>,
+  map = new Map<string, string>()
+) {
+  nodes.forEach(node => {
+    map.set(orgNodeKey(node.type, node.id), node.name);
+    if (node.children?.length) flattenOrgNames(node.children, map);
+  });
+  return map;
+}

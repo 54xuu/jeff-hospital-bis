@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import dayjs from "dayjs";
 import { ElMessageBox, type FormRules } from "element-plus";
 import BisToolbar from "@/components/BisToolbar/index.vue";
@@ -12,6 +12,7 @@ import {
   deleteUser,
   getGrantable,
   getRoleList,
+  getRoleOrgs,
   getUserPage,
   resetUserPassword,
   updateUser,
@@ -21,6 +22,12 @@ import {
   type SystemUserForm,
   type SystemUserItem
 } from "@/api/modules/system";
+import {
+  flattenOrgNames,
+  getOrgTree,
+  orgNodeKey,
+  type OrgTreeNode
+} from "@/api/modules/org";
 import { getHospitalList, type HospitalItem } from "@/api/modules/hospital";
 import { getStaffOptions, type StaffItem } from "@/api/modules/staff";
 import type { EnableStatus } from "@/api/http";
@@ -136,6 +143,81 @@ function roleNames(codes?: Array<string>) {
     return name ? `${name}（${code}）` : code;
   });
 }
+
+/** 由角色推导的数据范围摘要（只读）：用户可见范围 = 角色范围并集 ∩ 授权院区 */
+const userScopeText = ref("—");
+const orgNameMap = ref<Map<string, string>>(new Map());
+let orgTreeLoaded = false;
+
+async function loadOrgNames() {
+  if (orgTreeLoaded || !hasPerms("hospital:list")) return;
+  try {
+    const tree: Array<OrgTreeNode> = await getOrgTree();
+    orgNameMap.value = flattenOrgNames(tree);
+    orgTreeLoaded = true;
+  } catch {
+    // 没有医院列表权限时以机构 ID 代替名称
+  }
+}
+
+async function loadUserScopeSummary() {
+  if (!form.roleCodes.length) {
+    userScopeText.value = "未绑定角色，无数据范围";
+    return;
+  }
+  if (form.roleCodes.includes("super_admin")) {
+    userScopeText.value = "不受限（超级管理员）";
+    return;
+  }
+  if (!hasPerms("system:role:list")) {
+    userScopeText.value = "—（需要角色查看权限）";
+    return;
+  }
+  await loadOrgNames();
+  const roleIds = new Map(roleOptions.value.map(role => [role.code, role.id]));
+  const keys = new Set<string>();
+  await Promise.all(
+    form.roleCodes.map(async code => {
+      const roleId = roleIds.get(code);
+      if (!roleId) return;
+      try {
+        (await getRoleOrgs(roleId)).forEach(item =>
+          keys.add(orgNodeKey(item.orgType, item.orgId))
+        );
+      } catch {
+        // 单个角色读取失败不影响其他角色
+      }
+    })
+  );
+  if (!keys.size) {
+    userScopeText.value = "角色未绑定机构，看不到业务数据";
+    return;
+  }
+  const names = Array.from(keys).map(
+    key => orgNameMap.value.get(key) ?? key.split(":")[1]
+  );
+  userScopeText.value =
+    names.length > 5
+      ? `${names.slice(0, 5).join("、")} 等 ${names.length} 项`
+      : names.join("、");
+}
+
+/** 角色变化后刷新范围摘要 */
+watch(
+  () => [...form.roleCodes],
+  () => {
+    if (!dialogVisible.value) return;
+    void loadUserScopeSummary();
+  }
+);
+
+/** 打开弹窗时刷新一次范围摘要 */
+watch(
+  () => dialogVisible.value,
+  visible => {
+    if (visible) void loadUserScopeSummary();
+  }
+);
 
 function hospitalNames(ids?: Array<string>) {
   if (!ids?.length) return "—";
@@ -558,6 +640,12 @@ onMounted(async () => {
           />
         </el-select>
       </el-form-item>
+      <el-form-item label="数据范围">
+        <el-input :model-value="userScopeText" readonly />
+        <p class="scope-hint">
+          由角色绑定的机构推导，实际可见范围还要与授权医院取交集。
+        </p>
+      </el-form-item>
       <el-form-item label="状态" prop="status">
         <el-radio-group v-model="form.status">
           <el-radio :value="1">启用</el-radio>
@@ -580,5 +668,11 @@ onMounted(async () => {
 <style lang="scss" scoped>
 .tag-gap {
   margin-right: 4px;
+}
+
+.scope-hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 </style>

@@ -12,12 +12,22 @@ import {
   deleteRole,
   getGrantable,
   getRoleList,
+  getRoleOrgs,
+  saveRoleOrgs,
   updateRole,
   type Grantable,
   type GrantablePermission,
+  type RoleOrgItem,
+  type RoleOrgType,
   type SystemRoleForm,
   type SystemRoleItem
 } from "@/api/modules/system";
+import {
+  flattenOrgNames,
+  getOrgTree,
+  orgNodeKey,
+  type OrgTreeNode
+} from "@/api/modules/org";
 import type { EnableStatus } from "@/api/http";
 import { hasPerms } from "@/utils/auth";
 import { message } from "@/utils/message";
@@ -28,6 +38,10 @@ defineOptions({
 
 const canSave = hasPerms("system:role:save");
 const canDelete = hasPerms("system:role:delete");
+/** 数据范围保存走独立权限码 `system:role:org`，与角色本身编辑分开授权 */
+const canSaveOrgScope = canSave && hasPerms("system:role:org");
+/** 数据范围树需要医院列表权限才能读到三级组织机构 */
+const canReadOrgTree = hasPerms("hospital:list");
 
 const moduleLabels: Record<string, string> = {
   system: "系统管理",
@@ -44,6 +58,13 @@ const columns: Array<BisTableColumn> = [
     label: "权限码",
     minWidth: 260,
     slot: "permissions",
+    showOverflowTooltip: true
+  },
+  {
+    prop: "orgScope",
+    label: "数据范围",
+    minWidth: 200,
+    slot: "orgScope",
     showOverflowTooltip: true
   },
   { prop: "status", label: "状态", width: 90, slot: "status" },
@@ -100,6 +121,48 @@ const permissionGroups = computed(() => {
 /** 权限树实例：编辑已有角色时需要按角色权限重新勾选 */
 const permissionTreeRef = ref();
 
+/** 数据范围树实例 */
+const orgScopeTreeRef = ref();
+
+/** 三级组织机构树：角色数据范围选择用 */
+const orgTree = ref<Array<OrgTreeNode>>([]);
+/** 「类型:ID → 名称」映射，用于列表与弹窗回显 */
+const orgNameMap = ref<Map<string, string>>(new Map());
+/** 角色 ID → 已绑定机构 */
+const roleOrgMap = ref<Map<string, Array<RoleOrgItem>>>(new Map());
+/** 当前弹窗的机构勾选，节点 key 为「类型:ID」 */
+const selectedOrgKeys = ref<Array<string>>([]);
+
+interface OrgScopeOption {
+  key: string;
+  label: string;
+  children: Array<OrgScopeOption>;
+}
+
+/** 组织机构树 → 带勾选 key 的选项树 */
+const orgScopeTreeData = computed<Array<OrgScopeOption>>(() => {
+  const convert = (nodes: Array<OrgTreeNode>): Array<OrgScopeOption> =>
+    nodes.map(node => ({
+      key: orgNodeKey(node.type, node.id),
+      label: node.name,
+      children: node.children?.length ? convert(node.children) : []
+    }));
+  return convert(orgTree.value);
+});
+
+/** 列表摘要：未绑定即无数据（严格模式） */
+function orgScopeSummary(roleId: string) {
+  const items = roleOrgMap.value.get(roleId) ?? [];
+  if (!items.length) return "未绑定（无数据）";
+  const names = items.map(
+    item =>
+      orgNameMap.value.get(orgNodeKey(item.orgType, item.orgId)) ?? item.orgId
+  );
+  return names.length > 3
+    ? `${names.slice(0, 3).join("、")} 等 ${names.length} 项`
+    : names.join("、");
+}
+
 /** 权限树节点的过滤关键字 */
 const permissionKeyword = ref("");
 
@@ -131,9 +194,48 @@ watch(
     if (!visible) return;
     nextTick(() => {
       permissionTreeRef.value?.setCheckedKeys(form.permissions, false);
+      orgScopeTreeRef.value?.setCheckedKeys(selectedOrgKeys.value, false);
     });
   }
 );
+
+/** 组织机构和角色机构绑定：缺少相应权限码时静默跳过，不阻塞角色编辑 */
+async function loadOrgScopeData() {
+  if (canReadOrgTree && !orgTree.value.length) {
+    try {
+      orgTree.value = await getOrgTree();
+      orgNameMap.value = flattenOrgNames(orgTree.value);
+    } catch (error) {
+      message(errorText(error), { type: "error" });
+    }
+  }
+  if (!hasPerms("system:role:list")) return;
+  const map = new Map<string, Array<RoleOrgItem>>();
+  await Promise.all(
+    list.value.map(async role => {
+      try {
+        map.set(role.id, await getRoleOrgs(role.id));
+      } catch {
+        map.set(role.id, []);
+      }
+    })
+  );
+  roleOrgMap.value = map;
+}
+
+/** 勾选 → 机构数组；树节点 key 形如 `DEPT:900000000000001201` */
+function selectedOrgItems(): Array<RoleOrgItem> {
+  return selectedOrgKeys.value.map(key => {
+    const [orgType, orgId] = key.split(":");
+    return { orgType: orgType as RoleOrgType, orgId };
+  });
+}
+
+function onOrgScopeCheck(keys: Array<string | number>) {
+  selectedOrgKeys.value = keys.filter(
+    key => typeof key === "string"
+  ) as Array<string>;
+}
 
 /** 树勾选 → 权限码数组 */
 function onPermissionCheck(keys: Array<string | number>) {
@@ -172,6 +274,7 @@ async function loadData() {
   } finally {
     loading.value = false;
   }
+  await loadOrgScopeData();
 }
 
 const isSuperAdmin = computed(() => grantable.value?.superAdmin === true);
@@ -210,6 +313,7 @@ function resetForm() {
 
 function handleCreate() {
   resetForm();
+  selectedOrgKeys.value = [];
   dialogTitle.value = "新增角色";
   dialogVisible.value = true;
 }
@@ -222,6 +326,9 @@ function handleEdit(row: SystemRoleItem) {
   form.permissions = [...(row.permissions ?? [])];
   form.status = row.status;
   form.remark = row.remark ?? "";
+  selectedOrgKeys.value = (roleOrgMap.value.get(row.id) ?? []).map(item =>
+    orgNodeKey(item.orgType, item.orgId)
+  );
   dialogTitle.value = "编辑角色";
   dialogVisible.value = true;
 }
@@ -230,12 +337,18 @@ async function handleSave() {
   if (!(await dialogRef.value?.validate())) return;
   saving.value = true;
   try {
+    let roleId = form.id;
     if (form.id) {
       await updateRole(form.id, { ...form });
       message("角色已更新", { type: "success" });
     } else {
-      await createRole({ ...form });
+      const created = await createRole({ ...form });
+      roleId = created.id;
       message("角色已新增", { type: "success" });
+    }
+    // 数据范围全量替换：新建角色没有绑定时即严格模式下的「无数据」
+    if (roleId && canSaveOrgScope) {
+      await saveRoleOrgs(roleId, selectedOrgItems());
     }
     dialogVisible.value = false;
     await loadData();
@@ -310,6 +423,9 @@ onMounted(async () => {
       >
         <template #permissions="{ row }">
           {{ permissionText(row.permissions) }}
+        </template>
+        <template #orgScope="{ row }">
+          {{ orgScopeSummary((row as SystemRoleItem).id) }}
         </template>
         <template #createTime="{ row }">
           {{ formatTime(row.createTime) }}
@@ -408,6 +524,23 @@ onMounted(async () => {
           />
         </div>
       </el-form-item>
+      <el-form-item v-if="canSaveOrgScope" label="数据范围">
+        <div class="permission-tree">
+          <p class="org-scope__hint">
+            角色只能看到所绑定机构的数据；未绑定时不贡献任何数据（严格模式）。勾选父节点不会自动包含下级节点。
+          </p>
+          <el-tree
+            ref="orgScopeTreeRef"
+            :data="orgScopeTreeData"
+            node-key="key"
+            show-checkbox
+            default-expand-all
+            :props="{ label: 'label', children: 'children' }"
+            :check-strictly="true"
+            @check="(_, info) => onOrgScopeCheck(info.checkedKeys)"
+          />
+        </div>
+      </el-form-item>
       <el-form-item label="状态" prop="status">
         <el-radio-group v-model="form.status">
           <el-radio :value="1">启用</el-radio>
@@ -446,5 +579,12 @@ onMounted(async () => {
   &__search {
     flex: 1;
   }
+}
+
+.org-scope__hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
 }
 </style>

@@ -214,6 +214,24 @@ export const updateRole = (id: string, data: SystemRoleForm) =>
 export const deleteRole = (id: string) =>
   http.delete<void>(`/api/system/role/${id}`);
 
+/** 角色绑定的机构类型：ORG 医院 / CAMPUS 院区 / DEPT 科室 */
+export type RoleOrgType = "ORG" | "CAMPUS" | "DEPT";
+
+/** 角色绑定的单个机构 */
+export interface RoleOrgItem {
+  orgType: RoleOrgType;
+  /** 机构 ID（雪花 ID） */
+  orgId: string;
+}
+
 /** 审计日志分页列表（权限码 `system:audit:list`） */
 export const getAuditPage = (params: AuditLogQuery) =>
   http.get<PageResult<AuditLogItem>>("/api/system/audit/page", params);
+
+/** 角色绑定的数据范围（权限码 `system:role:list`） */
+export const getRoleOrgs = (id: string) =>
+  http.get<Array<RoleOrgItem>>(`/api/system/role/${id}/orgs`);
+
+/** 保存角色数据范围：全量替换（权限码 `system:role:org`） */
+export const saveRoleOrgs = (id: string, orgs: Array<RoleOrgItem>) =>
+  http.put<Array<RoleOrgItem>>(`/api/system/role/${id}/orgs`, { orgs });
