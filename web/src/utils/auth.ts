@@ -22,8 +22,10 @@ export interface UserSnapshot {
   permissions: Array<string>;
   hospitals: Array<HospitalBrief>;
   defaultHospitalId: string;
-  /** 默认医院名称：登录页所选院区优先，未选时取授权医院第一条 */
+  /** 默认院区名称：优先取员工档案科室所在院区，否则取授权院区第一条 */
   defaultHospitalName?: string;
+  /** 默认院区所属医院名称，用于展示「医院 · 院区」 */
+  orgName?: string;
   /** 当前用户所属科室名称；未关联员工档案或未分配科室时为空 */
   deptName?: string;
   /** 是否必须先修改密码（管理员重置或密码过期） */

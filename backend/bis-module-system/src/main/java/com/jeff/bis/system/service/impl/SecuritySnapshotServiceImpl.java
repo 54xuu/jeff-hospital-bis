@@ -21,6 +21,9 @@ import com.jeff.bis.system.security.OrgScope;
 import com.jeff.bis.system.security.OrgScopeCalculator;
 import com.jeff.bis.system.security.SecuritySnapshotService;
 import com.jeff.bis.system.service.impl.AuthorizationSnapshotCache.Snapshot;
+import com.jeff.bis.system.spi.DeptScopeProvider;
+import com.jeff.bis.system.spi.StaffDeptProvider;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -45,6 +48,8 @@ public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
     private final SysPermissionMapper permissionMapper;
     private final AuthorizationSnapshotCache snapshotCache;
     private final OrgScopeCalculator orgScopeCalculator;
+    private final ObjectProvider<StaffDeptProvider> staffDeptProvider;
+    private final ObjectProvider<DeptScopeProvider> deptScopeProvider;
 
     public SecuritySnapshotServiceImpl(SysUserMapper userMapper,
                                        SysUserRoleMapper userRoleMapper,
@@ -53,7 +58,9 @@ public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
                                        SysUserHospitalMapper userHospitalMapper,
                                        SysPermissionMapper permissionMapper,
                                        AuthorizationSnapshotCache snapshotCache,
-                                       OrgScopeCalculator orgScopeCalculator) {
+                                       OrgScopeCalculator orgScopeCalculator,
+                                       ObjectProvider<StaffDeptProvider> staffDeptProvider,
+                                       ObjectProvider<DeptScopeProvider> deptScopeProvider) {
         this.userMapper = userMapper;
         this.userRoleMapper = userRoleMapper;
         this.roleMapper = roleMapper;
@@ -62,6 +69,8 @@ public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
         this.permissionMapper = permissionMapper;
         this.snapshotCache = snapshotCache;
         this.orgScopeCalculator = orgScopeCalculator;
+        this.staffDeptProvider = staffDeptProvider;
+        this.deptScopeProvider = deptScopeProvider;
     }
 
     @Override
@@ -99,9 +108,40 @@ public class SecuritySnapshotServiceImpl implements SecuritySnapshotService {
         // 严格模式：角色机构范围与授权院区取交集；角色未绑定机构时为空
         OrgScope orgScope = orgScopeCalculator.calculate(enabledRoleIds, authorizedHospitalIds);
         List<Long> hospitalIds = orgScope.campusIds();
-        Long defaultHospitalId = hospitalIds.isEmpty() ? null : hospitalIds.get(0);
+        Long defaultHospitalId = resolveDefaultCampus(userId, hospitalIds);
         return new Snapshot(roleCodes, permissions, buildAuthorityCodes(roleCodes, permissions), hospitalIds,
                 defaultHospitalId, orgScope.deptIds(), orgScope.deptRestricted());
+    }
+
+    /**
+     * 默认院区：优先取员工档案科室所在院区，否则取授权院区第一条；无授权院区时为空。
+     */
+    private Long resolveDefaultCampus(Long userId, List<Long> hospitalIds) {
+        if (hospitalIds.isEmpty()) {
+            return null;
+        }
+        Long deptCampusId = campusOfUserDept(userId);
+        if (deptCampusId != null && hospitalIds.contains(deptCampusId)) {
+            return deptCampusId;
+        }
+        return hospitalIds.get(0);
+    }
+
+    /**
+     * 用户员工档案所属科室的院区；任一环节缺失时返回 {@code null}。
+     */
+    private Long campusOfUserDept(Long userId) {
+        StaffDeptProvider staffProvider = staffDeptProvider.getIfAvailable();
+        DeptScopeProvider deptProvider = deptScopeProvider.getIfAvailable();
+        if (staffProvider == null || deptProvider == null) {
+            return null;
+        }
+        SysUserDO user = userMapper.selectById(userId);
+        if (user == null || user.getStaffId() == null) {
+            return null;
+        }
+        Long deptId = staffProvider.findDeptIdByStaffId(user.getStaffId());
+        return deptId == null ? null : deptProvider.campusOfDept(deptId);
     }
 
     /**

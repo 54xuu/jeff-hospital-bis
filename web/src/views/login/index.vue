@@ -110,8 +110,7 @@ async function onSubmit() {
   try {
     const snapshot = await useUserStoreHook().loginByUsername({
       username: form.username.trim(),
-      password: form.password,
-      hospitalId: selectedHospitalId.value || undefined
+      password: form.password
     });
     // 管理员重置或密码过期：先到个人中心改密，再回到原目标页
     if (snapshot?.mustChangePassword) {

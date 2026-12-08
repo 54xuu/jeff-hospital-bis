@@ -132,14 +132,6 @@ public final class LoginUser implements UserDetails, Serializable {
         return deptRestricted;
     }
 
-    /**
-     * 以指定院区作为默认医院的新实例：登录页选择院区后、以及每个请求按会话院区覆盖时使用。
-     */
-    public LoginUser withDefaultHospitalId(Long hospitalId) {
-        return new LoginUser(userId, username, displayName, roleCodes, permissions, authorityCodes, hospitalIds,
-                hospitalId, deptIds, deptRestricted);
-    }
-
     public boolean isSuperAdmin() {
         return permissions.contains(SystemPermissions.ALL);
     }

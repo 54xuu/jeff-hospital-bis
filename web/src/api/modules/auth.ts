@@ -1,12 +1,10 @@
 import { http } from "@/api/http";
 import type { UserSnapshot } from "@/utils/auth";
 
-/** 登录入参 */
+/** 登录入参：院区由后端按员工档案所属科室推导，前端不再选择 */
 export interface LoginParams {
   username: string;
   password: string;
-  /** 登录页选择的院区 ID；不传时沿用默认医院 */
-  hospitalId?: string;
 }
 
 /** 登录（失败时后端返回 `code !== 0`，`msg` 为具体原因） */

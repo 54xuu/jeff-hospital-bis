@@ -17,11 +17,14 @@ import com.jeff.bis.system.mapper.SysUserRoleMapper;
 import com.jeff.bis.system.security.LoginUser;
 import com.jeff.bis.system.security.OrgScope;
 import com.jeff.bis.system.security.OrgScopeCalculator;
+import com.jeff.bis.system.spi.DeptScopeProvider;
+import com.jeff.bis.system.spi.StaffDeptProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 
 import java.util.List;
 
@@ -29,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -58,6 +62,10 @@ class SecuritySnapshotServiceImplTest {
     private SysPermissionMapper permissionMapper;
     @Mock
     private OrgScopeCalculator orgScopeCalculator;
+    @Mock
+    private ObjectProvider<StaffDeptProvider> staffDeptProvider;
+    @Mock
+    private ObjectProvider<DeptScopeProvider> deptScopeProvider;
 
     private AuthorizationSnapshotCache snapshotCache;
 
@@ -67,7 +75,8 @@ class SecuritySnapshotServiceImplTest {
     void setUp() {
         snapshotCache = new AuthorizationSnapshotCache(userRoleMapper);
         securitySnapshotService = new SecuritySnapshotServiceImpl(userMapper, userRoleMapper, roleMapper,
-                rolePermissionMapper, userHospitalMapper, permissionMapper, snapshotCache, orgScopeCalculator);
+                rolePermissionMapper, userHospitalMapper, permissionMapper, snapshotCache, orgScopeCalculator,
+                staffDeptProvider, deptScopeProvider);
         // 本测试聚焦快照读取与缓存；范围计算单独由 OrgScopeCalculatorTest 覆盖
         lenient().when(orgScopeCalculator.calculate(any(), any())).thenAnswer(invocation ->
                 new OrgScope(invocation.getArgument(1), List.of(), false));
@@ -228,6 +237,48 @@ class SecuritySnapshotServiceImplTest {
         user.setDisplayName("测试员");
         user.setStatus(status);
         return user;
+    }
+
+    @Test
+    void defaultCampusComesFromStaffDeptCampus() {
+        SysUserDO withStaff = user(STATUS_ENABLED);
+        withStaff.setStaffId(5001L);
+        when(userMapper.selectById(USER_ID)).thenReturn(withStaff);
+        when(userRoleMapper.selectList(any())).thenReturn(List.of(userRole()));
+        when(roleMapper.selectList(any())).thenReturn(List.of(role("nurse")));
+        when(rolePermissionMapper.selectList(any())).thenReturn(List.of(rolePermission("system:user:list")));
+        when(userHospitalMapper.selectList(any())).thenReturn(List.of(userHospital(20L), userHospital(30L)));
+        StaffDeptProvider staffProvider = mock(StaffDeptProvider.class);
+        DeptScopeProvider deptProvider = mock(DeptScopeProvider.class);
+        when(staffDeptProvider.getIfAvailable()).thenReturn(staffProvider);
+        when(deptScopeProvider.getIfAvailable()).thenReturn(deptProvider);
+        when(staffProvider.findDeptIdByStaffId(5001L)).thenReturn(7001L);
+        when(deptProvider.campusOfDept(7001L)).thenReturn(30L);
+
+        LoginUser loginUser = securitySnapshotService.loadLoginUser(USER_ID);
+
+        assertThat(loginUser.getDefaultHospitalId()).as("员工档案科室所在院区优先").isEqualTo(30L);
+    }
+
+    @Test
+    void defaultCampusFallsBackWhenStaffDeptIsOutsideAuthorizedCampuses() {
+        SysUserDO withStaff = user(STATUS_ENABLED);
+        withStaff.setStaffId(5001L);
+        when(userMapper.selectById(USER_ID)).thenReturn(withStaff);
+        when(userRoleMapper.selectList(any())).thenReturn(List.of(userRole()));
+        when(roleMapper.selectList(any())).thenReturn(List.of(role("nurse")));
+        when(rolePermissionMapper.selectList(any())).thenReturn(List.of(rolePermission("system:user:list")));
+        when(userHospitalMapper.selectList(any())).thenReturn(List.of(userHospital(20L)));
+        StaffDeptProvider staffProvider = mock(StaffDeptProvider.class);
+        DeptScopeProvider deptProvider = mock(DeptScopeProvider.class);
+        when(staffDeptProvider.getIfAvailable()).thenReturn(staffProvider);
+        when(deptScopeProvider.getIfAvailable()).thenReturn(deptProvider);
+        when(staffProvider.findDeptIdByStaffId(5001L)).thenReturn(7001L);
+        when(deptProvider.campusOfDept(7001L)).thenReturn(99L);
+
+        LoginUser loginUser = securitySnapshotService.loadLoginUser(USER_ID);
+
+        assertThat(loginUser.getDefaultHospitalId()).as("科室院区不在授权范围内时回落授权院区第一条").isEqualTo(20L);
     }
 
     /**

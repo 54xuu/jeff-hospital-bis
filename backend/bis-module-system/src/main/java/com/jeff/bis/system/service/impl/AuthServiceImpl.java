@@ -9,7 +9,6 @@ import com.jeff.bis.framework.store.OnlineSessionRegistry;
 import com.jeff.bis.system.constant.SystemPermissions;
 import com.jeff.bis.system.entity.SysUserDO;
 import com.jeff.bis.system.mapper.SysUserMapper;
-import com.jeff.bis.system.security.ActiveHospitalSession;
 import com.jeff.bis.system.security.CurrentUserService;
 import com.jeff.bis.system.security.LoginUser;
 import com.jeff.bis.system.security.SecuritySnapshotService;
@@ -126,43 +125,10 @@ public class AuthServiceImpl implements AuthService {
         loginLockService.clearByIp(clientIp);
         touchLastLogin(user.getId());
         LoginUser loginUser = securitySnapshotService.loadLoginUser(user.getId());
-        Long selectedHospitalId = resolveSelectedHospital(loginUser, request.hospitalId(), username, user.getId());
-        if (selectedHospitalId != null) {
-            loginUser = loginUser.withDefaultHospitalId(selectedHospitalId);
-        }
         establishSession(loginUser, httpRequest, httpResponse);
-        if (selectedHospitalId != null) {
-            ActiveHospitalSession.set(httpRequest, selectedHospitalId);
-        }
         auditLogService.record(username, LOGIN_ACTION, TARGET_TYPE_USER, String.valueOf(user.getId()),
                 AuditRecord.AuditResult.SUCCESS, null);
         return toSnapshot(loginUser, user);
-    }
-
-    /**
-     * 校验登录页选择的院区：未授权、不存在或已停用时按登录失败处理（写失败审计）。
-     *
-     * @return 校验通过的院区 ID；未选择时返回 {@code null}，沿用用户默认医院
-     */
-    private Long resolveSelectedHospital(LoginUser loginUser, Long hospitalId, String username, Long userId) {
-        if (hospitalId == null) {
-            return null;
-        }
-        if (!loginUser.isSuperAdmin() && !loginUser.getHospitalIds().contains(hospitalId)) {
-            throw loginFailed(username, userId, "未授权该院区");
-        }
-        HospitalInfoProvider provider = hospitalInfoProvider.getIfAvailable();
-        if (provider == null) {
-            return hospitalId;
-        }
-        HospitalBrief selected = provider.findByIds(List.of(hospitalId)).stream()
-                .filter(hospital -> hospitalId.equals(hospital.id()))
-                .findFirst()
-                .orElseThrow(() -> loginFailed(username, userId, "所选院区不存在或已删除"));
-        if (selected.status() != null && selected.status() != STATUS_ENABLED) {
-            throw loginFailed(username, userId, "所选院区已停用");
-        }
-        return hospitalId;
     }
 
     @Override
@@ -326,7 +292,18 @@ public class AuthServiceImpl implements AuthService {
         return new UserSnapshotVO(loginUser.getUserId(), loginUser.getUsername(), loginUser.getDisplayName(),
                 loginUser.getRoleCodes(), permissions, resolveHospitals(loginUser.getHospitalIds()),
                 loginUser.getDefaultHospitalId(), resolveDefaultHospitalName(loginUser.getDefaultHospitalId()),
-                resolveDeptName(user), mustChange);
+                resolveOrgName(loginUser.getDefaultHospitalId()), resolveDeptName(user), mustChange);
+    }
+
+    /**
+     * 院区所属医院名称：用于界面展示「医院 · 院区」；医院模块未接入或医院不存在时返回 {@code null}。
+     */
+    private String resolveOrgName(Long hospitalId) {
+        if (hospitalId == null) {
+            return null;
+        }
+        HospitalInfoProvider provider = hospitalInfoProvider.getIfAvailable();
+        return provider == null ? null : provider.orgNameOfCampus(hospitalId);
     }
 
     /**

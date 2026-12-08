@@ -16,4 +16,9 @@ public interface HospitalInfoProvider {
      * 按医院 ID 批量查询简要信息；不存在的 ID 可不出现在结果中。
      */
     List<HospitalBrief> findByIds(Collection<Long> hospitalIds);
+
+    /**
+     * 院区所属医院名称；院区不存在、未挂医院或医院模块未接入时返回 {@code null}。
+     */
+    String orgNameOfCampus(Long campusId);
 }
