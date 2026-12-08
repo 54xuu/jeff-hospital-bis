@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
  * 医院新增 / 编辑入参。
  *
  * @param code      医院编码（全局唯一）
+ * @param orgId     所属医院（顶层组织机构）ID
  * @param name      医院名称
  * @param level     医院等级
  * @param nature    医院性质
@@ -27,6 +28,8 @@ public record HospitalSaveRequest(
         @Pattern(regexp = "^[A-Za-z0-9_-]{2,32}$",
                 message = "医院编码只能包含字母、数字、下划线与中划线，长度 2~32")
         String code,
+
+        Long orgId,
 
         @NotBlank(message = "医院名称不能为空")
         @Size(max = 128, message = "医院名称长度不能超过 128")

@@ -350,7 +350,7 @@ class HospitalServiceImplTest {
     }
 
     private static HospitalSaveRequest saveRequest() {
-        return new HospitalSaveRequest("H001", "测试医院", "三级甲等", "公立", "北京市", "010-88888888",
-                500, 1, 1, null, null);
+        return new HospitalSaveRequest("H001", 900000000000001001L, "测试医院", "三级甲等", "公立", "北京市",
+                "010-88888888", 500, 1, 1, null, null);
     }
 }

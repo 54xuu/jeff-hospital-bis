@@ -108,6 +108,7 @@ public class HospitalServiceImpl implements HospitalService {
         LocalDateTime now = LocalDateTime.now();
         String operator = currentUsername();
         HospitalDO entity = new HospitalDO();
+        entity.setOrgId(request.orgId());
         entity.setCode(code);
         entity.setName(request.name().trim());
         entity.setLevel(trimToNull(request.level()));
@@ -143,6 +144,7 @@ public class HospitalServiceImpl implements HospitalService {
         }
         hospitalMapper.update(null, new LambdaUpdateWrapper<HospitalDO>()
                 .eq(HospitalDO::getId, id)
+                .set(HospitalDO::getOrgId, request.orgId() == null ? existing.getOrgId() : request.orgId())
                 .set(HospitalDO::getCode, code)
                 .set(HospitalDO::getName, request.name().trim())
                 .set(HospitalDO::getLevel, trimToNull(request.level()))
@@ -273,9 +275,9 @@ public class HospitalServiceImpl implements HospitalService {
     }
 
     private static HospitalVO toVO(HospitalDO entity) {
-        return new HospitalVO(entity.getId(), entity.getCode(), entity.getName(), entity.getLevel(),
-                entity.getNature(), entity.getAddress(), entity.getPhone(), entity.getBedCount(),
-                entity.getSortOrder(), entity.getStatus(), entity.getLogoUrl(),
+        return new HospitalVO(entity.getId(), entity.getOrgId(), entity.getCode(), entity.getName(),
+                entity.getLevel(), entity.getNature(), entity.getAddress(), entity.getPhone(),
+                entity.getBedCount(), entity.getSortOrder(), entity.getStatus(), entity.getLogoUrl(),
                 entity.getRemark(), entity.getCreateTime());
     }
 

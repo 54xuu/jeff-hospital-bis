@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
  * 医院返回结构。
  *
  * @param id         医院 ID（雪花 ID，JSON 中为字符串）
+ * @param orgId      所属医院（顶层组织机构）ID
  * @param code       医院编码
  * @param name       医院名称
  * @param level      医院等级
@@ -21,6 +22,7 @@ import java.time.LocalDateTime;
  */
 public record HospitalVO(
         Long id,
+        Long orgId,
         String code,
         String name,
         String level,

@@ -16,6 +16,8 @@ public class HospitalDO {
 
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
+    /** 所属医院（顶层组织机构）ID */
+    private Long orgId;
     private String code;
     private String name;
     /**
@@ -44,6 +46,14 @@ public class HospitalDO {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getOrgId() {
+        return orgId;
+    }
+
+    public void setOrgId(Long orgId) {
+        this.orgId = orgId;
     }
 
     public String getCode() {
