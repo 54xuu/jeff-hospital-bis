@@ -1,13 +1,12 @@
 {
   "Version": "1.0.0",
   "Title": "医院基础信息系统",
-  "LoginHeadline": "统一维护医院、科室、员工与患者主数据",
-  "LoginDescription": "面向院内信息科与业务科室的基础数据平台：主数据一次维护，全院系统共用。",
+  "LoginBadge": "医疗信息化基础平台",
+  "LoginDescription": "覆盖医院、科室、员工与患者主数据的统一维护：一次录入、全院共用，按院区隔离数据，权限与审核流程开箱可用。",
   "LoginFeatures": [
     "医院、科室、员工、患者主数据统一维护",
-    "按院区隔离数据，权限与授权院区精确到人",
-    "通用审核流程，业务单据接入即可审批",
-    "数据字典统一配置，业务下拉实时生效"
+    "按院区隔离数据，权限与授权精确到人",
+    "通用审核流程与数据字典，业务接入即用"
   ],
   "Copyright": "BIS 医院基础信息系统",
   "Author": "Jeff",
@@ -30,7 +29,7 @@
   "SidebarStatus": true,
   "EpThemeColor": "#409EFF",
   "ShowLogo": true,
-  "Watermark": true,
+  "Watermark": false,
   "TagsStyle": "chrome",
   "MenuArrowIconNoTransition": false,
   "CachingAsyncRoutes": false,

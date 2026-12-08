@@ -2,6 +2,7 @@
 import { computed, onBeforeMount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useGlobal } from "@pureadmin/utils";
+import type { FormInstance, FormRules } from "element-plus";
 import { getConfig } from "@/config";
 import { useDataThemeChange } from "@/layout/hooks/useDataThemeChange";
 import { useUserStoreHook } from "@/store/modules/user";
@@ -11,7 +12,10 @@ import {
   type HospitalPublicItem
 } from "@/api/modules/hospital";
 
-import CheckCircleLine from "~icons/ri/checkbox-circle-line";
+import UserIcon from "~icons/ep/user";
+import LockIcon from "~icons/ep/lock";
+import SunLine from "~icons/ri/sun-line";
+import MoonLine from "~icons/ri/moon-line";
 
 defineOptions({
   name: "Login"
@@ -20,8 +24,10 @@ defineOptions({
 const router = useRouter();
 const route = useRoute();
 const { $storage } = useGlobal<GlobalPropertiesApi>();
-const title = getConfig("Title") || "医院基础信息系统";
-const headline = getConfig("LoginHeadline");
+const { dataTheme, dataThemeChange } = useDataThemeChange();
+
+const systemTitle = getConfig("Title") || "医院基础信息系统";
+const badge = getConfig("LoginBadge");
 const description = getConfig("LoginDescription");
 const features: Array<string> =
   (getConfig("LoginFeatures") as unknown as Array<string>) ?? [];
@@ -29,10 +35,15 @@ const copyright = getConfig("Copyright") || "BIS 医院基础信息系统";
 const author = getConfig("Author") || "Jeff";
 const copyrightYear = new Date().getFullYear();
 
+const formRef = ref<FormInstance>();
 const form = reactive({
   username: "",
   password: ""
 });
+const rules: FormRules = {
+  username: [{ required: true, message: "请输入账号", trigger: "blur" }],
+  password: [{ required: true, message: "请输入密码", trigger: "blur" }]
+};
 const loading = ref(false);
 const errorMsg = ref("");
 
@@ -43,11 +54,11 @@ const selectedHospital = computed(
   () =>
     hospitals.value.find(item => item.id === selectedHospitalId.value) ?? null
 );
-/** 当前院区的 Logo；为空或加载失败时回退到内置横向 Logo */
+/** 当前院区的 Logo；为空或加载失败时不显示 */
 const hospitalLogoUrl = computed(() => selectedHospital.value?.logoUrl ?? "");
 const hospitalLogoFailed = ref(false);
-const showDefaultLogo = computed(
-  () => !hospitalLogoUrl.value || hospitalLogoFailed.value
+const showHospitalLogo = computed(
+  () => !!hospitalLogoUrl.value && !hospitalLogoFailed.value
 );
 
 // 切换院区后重新尝试加载该院区 Logo，不沿用上一个院区的加载失败状态
@@ -55,9 +66,11 @@ watch(selectedHospitalId, () => {
   hospitalLogoFailed.value = false;
 });
 
+const isDark = computed(() => !!dataTheme.value);
+
 // 登录页不在布局层内，需自行按本地配置同步主题色与暗色模式，保证背景与卡片配色一致
 onBeforeMount(() => {
-  useDataThemeChange().dataThemeChange($storage.layout?.themeMode);
+  dataThemeChange($storage.layout?.themeMode);
 });
 
 onMounted(async () => {
@@ -65,10 +78,22 @@ onMounted(async () => {
     hospitals.value = (await getPublicHospitals()) ?? [];
     selectedHospitalId.value = hospitals.value[0]?.id ?? "";
   } catch {
-    // 院区接口不可用时静默回退默认 Logo，不阻塞登录
+    // 院区接口不可用时静默降级：不显示院区下拉与医院 Logo，不阻塞登录
     hospitals.value = [];
   }
 });
+
+/** 切换浅色 / 深色主题，背景与卡片跟随 Element Plus 令牌自动适配 */
+function toggleTheme() {
+  dataTheme.value = !dataTheme.value;
+  const mode = dataTheme.value ? "dark" : "light";
+  $storage.layout = {
+    ...$storage.layout,
+    darkMode: dataTheme.value,
+    themeMode: mode
+  };
+  dataThemeChange(mode);
+}
 
 /** 只接受站内相对路径，避免登录后被重定向到外部站点 */
 function resolveRedirect() {
@@ -77,16 +102,14 @@ function resolveRedirect() {
 }
 
 async function onSubmit() {
-  const username = form.username.trim();
-  if (!username || !form.password) {
-    errorMsg.value = "请输入用户名和密码";
-    return;
-  }
+  if (!formRef.value) return;
+  const valid = await formRef.value.validate().catch(() => false);
+  if (!valid) return;
   loading.value = true;
   errorMsg.value = "";
   try {
     const snapshot = await useUserStoreHook().loginByUsername({
-      username,
+      username: form.username.trim(),
       password: form.password,
       hospitalId: selectedHospitalId.value || undefined
     });
@@ -109,432 +132,413 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="login">
-    <!-- 左侧系统说明：低对比医疗线条插画 + 平台定位与功能要点 -->
-    <section class="login-hero">
-      <svg
-        class="login-hero__bg"
-        viewBox="0 0 1440 900"
-        preserveAspectRatio="xMaxYMax slice"
-        aria-hidden="true"
+  <div class="login-page">
+    <!-- 全屏抽象医疗背景：柔和渐变 + 心电波形 + 圆环与点阵，全部使用主题令牌 -->
+    <svg
+      class="login-bg"
+      viewBox="0 0 1600 900"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="login-base" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="var(--el-color-primary-light-9)" />
+          <stop offset="55%" stop-color="var(--el-bg-color-page)" />
+          <stop offset="100%" stop-color="var(--el-color-primary-light-9)" />
+        </linearGradient>
+        <radialGradient id="login-glow-a" cx="16%" cy="20%" r="50%">
+          <stop
+            offset="0%"
+            stop-color="var(--el-color-primary-light-7)"
+            stop-opacity="0.55"
+          />
+          <stop
+            offset="100%"
+            stop-color="var(--el-color-primary-light-9)"
+            stop-opacity="0"
+          />
+        </radialGradient>
+        <radialGradient id="login-glow-b" cx="88%" cy="80%" r="44%">
+          <stop
+            offset="0%"
+            stop-color="var(--el-color-success-light-8)"
+            stop-opacity="0.6"
+          />
+          <stop
+            offset="100%"
+            stop-color="var(--el-color-success-light-9)"
+            stop-opacity="0"
+          />
+        </radialGradient>
+        <pattern
+          id="login-grid"
+          width="56"
+          height="56"
+          patternUnits="userSpaceOnUse"
+        >
+          <path d="M56 0H0V56" class="bg-grid-line" />
+        </pattern>
+        <pattern
+          id="login-dots"
+          width="28"
+          height="28"
+          patternUnits="userSpaceOnUse"
+        >
+          <circle cx="2" cy="2" r="1.2" class="bg-dot" />
+        </pattern>
+      </defs>
+
+      <rect width="1600" height="900" fill="url(#login-base)" />
+      <rect width="1600" height="900" fill="url(#login-glow-a)" />
+      <rect width="1600" height="900" fill="url(#login-glow-b)" />
+      <rect width="1600" height="900" fill="url(#login-grid)" class="bg-grid" />
+
+      <!-- 柔和光带 -->
+      <path
+        class="bg-wave"
+        d="M0 640C320 560 620 720 960 620S1400 520 1600 580V900H0Z"
+      />
+
+      <!-- 抽象圆环 -->
+      <g class="bg-ring">
+        <circle cx="300" cy="240" r="150" />
+        <circle cx="300" cy="240" r="210" />
+        <circle cx="1320" cy="220" r="120" />
+        <circle cx="1320" cy="220" r="180" />
+      </g>
+
+      <!-- 点阵 -->
+      <rect
+        x="1120"
+        y="560"
+        width="336"
+        height="196"
+        fill="url(#login-dots)"
+        class="bg-dots"
+      />
+      <rect
+        x="120"
+        y="600"
+        width="280"
+        height="168"
+        fill="url(#login-dots)"
+        class="bg-dots"
+      />
+
+      <!-- 心电波形 -->
+      <path
+        class="bg-ecg"
+        d="M0 690H360l24-14 18 46 26-92 24 108 20-62 16 14H760l22-12 16 40 24-80 22 94 18-56 14 14H1600"
+      />
+
+      <!-- 医疗十字 -->
+      <g class="bg-cross">
+        <path d="M1180 150v36M1162 168h36" />
+        <path d="M420 150v28M406 164h28" />
+        <path d="M760 700v30M745 715h30" />
+      </g>
+    </svg>
+
+    <!-- 右上角主题切换 -->
+    <div class="login-theme">
+      <button
+        type="button"
+        class="login-theme__btn"
+        :title="isDark ? '切换到浅色模式' : '切换到深色模式'"
+        @click="toggleTheme"
       >
-        <defs>
-          <linearGradient id="login-base" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="var(--el-color-primary-light-9)" />
-            <stop offset="65%" stop-color="var(--el-bg-color-page)" />
-            <stop offset="100%" stop-color="var(--el-color-primary-light-9)" />
-          </linearGradient>
-          <pattern
-            id="login-grid"
-            width="48"
-            height="48"
-            patternUnits="userSpaceOnUse"
-          >
-            <path d="M48 0H0V48" class="bg-grid-line" />
-          </pattern>
-          <radialGradient id="login-glow" cx="50%" cy="38%" r="60%">
-            <stop
-              offset="0%"
-              stop-color="var(--el-color-primary-light-8)"
-              stop-opacity="0.7"
-            />
-            <stop
-              offset="100%"
-              stop-color="var(--el-color-primary-light-9)"
-              stop-opacity="0"
-            />
-          </radialGradient>
-          <pattern
-            id="win-main"
-            width="70"
-            height="52"
-            patternUnits="userSpaceOnUse"
-          >
-            <rect x="18" y="16" width="30" height="20" rx="3" class="window" />
-          </pattern>
-          <pattern
-            id="win-wing"
-            width="62"
-            height="48"
-            patternUnits="userSpaceOnUse"
-          >
-            <rect x="16" y="14" width="26" height="18" rx="3" class="window" />
-          </pattern>
-          <pattern
-            id="win-far"
-            width="54"
-            height="42"
-            patternUnits="userSpaceOnUse"
-          >
-            <rect
-              x="14"
-              y="12"
-              width="22"
-              height="16"
-              rx="3"
-              class="window window--far"
-            />
-          </pattern>
-        </defs>
+        <IconifyIconOffline :icon="isDark ? MoonLine : SunLine" />
+      </button>
+    </div>
 
-        <rect width="1440" height="900" fill="url(#login-base)" />
-        <rect width="1440" height="900" fill="url(#login-glow)" />
-        <rect
-          width="1440"
-          height="900"
-          fill="url(#login-grid)"
-          class="bg-grid"
-        />
-
-        <!-- 远景建筑 -->
-        <g class="building-far">
-          <rect x="60" y="470" width="180" height="310" rx="8" />
-          <rect x="1200" y="470" width="180" height="310" rx="8" />
-          <rect x="250" y="540" width="120" height="240" rx="6" />
-          <rect x="1070" y="540" width="120" height="240" rx="6" />
-        </g>
-        <rect
-          x="76"
-          y="494"
-          width="148"
-          height="220"
-          fill="url(#win-far)"
-          class="windows"
-        />
-        <rect
-          x="1216"
-          y="494"
-          width="148"
-          height="220"
-          fill="url(#win-far)"
-          class="windows"
-        />
-
-        <!-- 医院主楼与两翼 -->
-        <g class="building">
-          <rect x="560" y="220" width="320" height="560" rx="10" />
-          <rect x="340" y="380" width="220" height="400" rx="10" />
-          <rect x="880" y="380" width="220" height="400" rx="10" />
-        </g>
-        <rect
-          x="580"
-          y="250"
-          width="280"
-          height="420"
-          fill="url(#win-main)"
-          class="windows"
-        />
-        <rect
-          x="356"
-          y="404"
-          width="188"
-          height="250"
-          fill="url(#win-wing)"
-          class="windows"
-        />
-        <rect
-          x="896"
-          y="404"
-          width="188"
-          height="250"
-          fill="url(#win-wing)"
-          class="windows"
-        />
-
-        <!-- 楼顶医疗十字 -->
-        <g class="roof-cross">
-          <rect x="690" y="160" width="60" height="60" rx="12" />
-          <path d="M720 174v32M704 190h32" class="cross-mark" />
-        </g>
-
-        <!-- 入口与雨棚 -->
-        <rect x="640" y="688" width="160" height="14" rx="7" class="canopy" />
-        <rect x="660" y="702" width="120" height="78" rx="8" class="entrance" />
-
-        <!-- 地面与行道树 -->
-        <path d="M0 780H1440" class="ground" />
-        <rect x="0" y="780" width="1440" height="120" class="ground-fill" />
-        <g class="tree">
-          <rect
-            x="196"
-            y="716"
-            width="8"
-            height="64"
-            rx="3"
-            class="tree-trunk"
-          />
-          <circle cx="200" cy="700" r="34" class="tree-crown" />
-          <circle cx="174" cy="716" r="24" class="tree-crown" />
-          <circle cx="226" cy="716" r="24" class="tree-crown" />
-        </g>
-        <g class="tree">
-          <rect
-            x="1236"
-            y="716"
-            width="8"
-            height="64"
-            rx="3"
-            class="tree-trunk"
-          />
-          <circle cx="1240" cy="700" r="34" class="tree-crown" />
-          <circle cx="1214" cy="716" r="24" class="tree-crown" />
-          <circle cx="1266" cy="716" r="24" class="tree-crown" />
-        </g>
-
-        <!-- 云朵 -->
-        <g class="cloud">
-          <ellipse cx="300" cy="150" rx="90" ry="26" />
-          <ellipse cx="360" cy="138" rx="58" ry="20" />
-          <ellipse cx="1160" cy="180" rx="100" ry="28" />
-          <ellipse cx="1220" cy="166" rx="62" ry="20" />
-        </g>
-      </svg>
-
-      <div class="login-hero__content">
-        <h1 class="login-hero__title">{{ title }}</h1>
-        <p v-if="headline" class="login-hero__headline">{{ headline }}</p>
-        <p v-if="description" class="login-hero__desc">{{ description }}</p>
-        <ul v-if="features.length" class="login-hero__features">
-          <li v-for="item in features" :key="item" class="login-hero__feature">
-            <IconifyIconOffline
-              :icon="CheckCircleLine"
-              class="login-hero__feature-icon"
-            />
-            <span>{{ item }}</span>
-          </li>
+    <!-- 主体：左侧品牌介绍 + 右侧登录卡片 -->
+    <div class="login-body">
+      <section class="login-intro">
+        <BisBrandLogo class="login-logo" />
+        <span v-if="badge" class="login-badge">{{ badge }}</span>
+        <h1 class="login-title">{{ systemTitle }}</h1>
+        <p v-if="description" class="login-desc">{{ description }}</p>
+        <ul v-if="features.length" class="login-features">
+          <li v-for="item in features" :key="item">{{ item }}</li>
         </ul>
-      </div>
-    </section>
+      </section>
 
-    <!-- 右侧登录框：院区决定上方 Logo -->
-    <section class="login-panel">
-      <div class="login-card">
-        <div class="login-brand">
-          <img
-            v-if="!showDefaultLogo"
-            class="login-brand__logo login-brand__logo--hospital"
-            :src="hospitalLogoUrl"
-            alt="医院 Logo"
-            @error="hospitalLogoFailed = true"
-          />
-          <BisBrandLogo v-else class="login-brand__logo" />
-          <p v-if="selectedHospital" class="login-brand__hospital">
-            {{ selectedHospital.name }}
-          </p>
-        </div>
+      <div class="login-panel-wrap">
+        <div class="login-panel">
+          <div v-if="showHospitalLogo" class="login-hospital-logo">
+            <img
+              :src="hospitalLogoUrl"
+              alt="医院 Logo"
+              @error="hospitalLogoFailed = true"
+            />
+          </div>
 
-        <el-form :model="form" label-position="top" @submit.prevent="onSubmit">
-          <el-form-item v-if="hospitals.length" label="院区">
-            <el-select
-              v-model="selectedHospitalId"
-              data-testid="login-hospital"
-              placeholder="请选择院区"
-              size="large"
-              class="login-hospital"
-            >
-              <el-option
-                v-for="item in hospitals"
-                :key="item.id"
-                :label="item.name"
-                :value="item.id"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="用户名">
-            <el-input
-              v-model="form.username"
-              data-testid="login-username"
-              placeholder="请输入用户名"
-              autocomplete="username"
-              size="large"
-            />
-          </el-form-item>
-          <el-form-item label="密码">
-            <el-input
-              v-model="form.password"
-              data-testid="login-password"
-              type="password"
-              show-password
-              placeholder="请输入密码"
-              autocomplete="current-password"
-              size="large"
-              @keyup.enter="onSubmit"
-            />
-          </el-form-item>
-          <p
-            v-if="errorMsg"
-            class="login-error"
-            data-testid="login-error"
-            role="alert"
-          >
-            {{ errorMsg }}
-          </p>
-          <el-button
-            type="primary"
+          <div class="login-panel-head">
+            <div class="login-panel-title">账号登录</div>
+            <span class="login-panel-sub">
+              {{
+                selectedHospital
+                  ? `当前院区：${selectedHospital.name}`
+                  : "请使用系统分配的账号登录"
+              }}
+            </span>
+          </div>
+
+          <el-form
+            ref="formRef"
+            :model="form"
+            :rules="rules"
+            label-position="top"
             size="large"
-            class="login-submit"
-            data-testid="login-submit"
-            :loading="loading"
-            @click="onSubmit"
+            @keyup.enter="onSubmit"
+            @submit.prevent="onSubmit"
           >
-            登录
-          </el-button>
-        </el-form>
+            <el-form-item
+              v-if="hospitals.length"
+              label="院区"
+              prop="hospitalId"
+            >
+              <el-select
+                v-model="selectedHospitalId"
+                data-testid="login-hospital"
+                placeholder="请选择院区"
+              >
+                <el-option
+                  v-for="item in hospitals"
+                  :key="item.id"
+                  :label="item.name"
+                  :value="item.id"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="账号" prop="username">
+              <el-input
+                v-model="form.username"
+                data-testid="login-username"
+                placeholder="请输入账号"
+                autocomplete="username"
+                clearable
+                :prefix-icon="UserIcon"
+              />
+            </el-form-item>
+            <el-form-item label="密码" prop="password">
+              <el-input
+                v-model="form.password"
+                data-testid="login-password"
+                type="password"
+                show-password
+                placeholder="请输入密码"
+                autocomplete="current-password"
+                clearable
+                :prefix-icon="LockIcon"
+              />
+            </el-form-item>
+            <p
+              v-if="errorMsg"
+              class="login-error"
+              data-testid="login-error"
+              role="alert"
+            >
+              {{ errorMsg }}
+            </p>
+            <el-button
+              type="primary"
+              size="large"
+              class="login-btn"
+              data-testid="login-submit"
+              :loading="loading"
+              @click="onSubmit"
+            >
+              登录
+            </el-button>
+          </el-form>
+        </div>
       </div>
+    </div>
 
-      <footer class="login-copyright">
-        © {{ copyrightYear }} {{ copyright }} · 作者 {{ author }}
-      </footer>
-    </section>
+    <div class="login-footer">
+      © {{ copyrightYear }} {{ copyright }} · 作者 {{ author }}
+    </div>
   </div>
 </template>
 
 <style lang="scss" scoped>
-.login {
+.login-page {
+  position: relative;
   display: flex;
+  flex-direction: column;
   width: 100%;
-  height: 100%;
+  min-height: 100vh;
   overflow: hidden;
   background-color: var(--el-bg-color-page);
 }
 
-/* 左侧系统说明区 */
-.login-hero {
-  position: relative;
-  display: flex;
-  flex: 1 1 56%;
-  align-items: center;
-  overflow: hidden;
-  background-color: var(--el-color-primary-light-9);
+.login-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
 
-  &__bg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0.45;
-  }
+.login-theme {
+  position: absolute;
+  top: 18px;
+  right: 24px;
+  z-index: 3;
 
-  &__content {
-    position: relative;
-    z-index: 1;
-    max-width: 520px;
-    padding: 32px 36px;
-    margin-left: 28px;
-  }
-
-  /* 文字背后的柔和衬底：保证插画透出的同时文案可读 */
-  &__content::before {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    content: "";
+  &__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
     background-color: var(--el-bg-color);
-    border-radius: 16px;
-    opacity: 0.82;
-    filter: blur(2px);
-  }
+    border: 1px solid var(--el-border-color-light);
+    border-radius: 999px;
+    transition: color var(--el-transition-duration);
 
-  &__title {
-    margin: 0;
-    font-size: 30px;
-    font-weight: 700;
-    color: var(--el-text-color-primary);
-    letter-spacing: 1px;
+    &:hover {
+      color: var(--el-color-primary);
+    }
   }
+}
 
-  &__headline {
-    margin: 18px 0 0;
-    font-size: 18px;
-    font-weight: 600;
-    line-height: 1.6;
-    color: var(--el-color-primary);
-  }
+.login-body {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 64px;
+  align-items: center;
+  width: 100%;
+  max-width: 1024px;
+  min-height: 100vh;
+  padding: 72px 40px 96px;
+  margin: 0 auto;
+}
 
-  &__desc {
-    margin: 12px 0 0;
+.login-intro {
+  max-width: 560px;
+}
+
+.login-logo {
+  display: block;
+  width: 200px;
+  height: auto;
+  margin-bottom: 18px;
+}
+
+.login-badge {
+  display: inline-block;
+  padding: 4px 14px;
+  margin-bottom: 20px;
+  font-size: 13px;
+  color: var(--el-color-primary);
+  letter-spacing: 1px;
+  background-color: var(--el-color-primary-light-9);
+  border: 1px solid var(--el-color-primary-light-7);
+  border-radius: 999px;
+}
+
+.login-title {
+  margin: 0 0 18px;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--el-text-color-primary);
+  letter-spacing: 2px;
+}
+
+.login-desc {
+  max-width: 520px;
+  margin: 0 0 24px;
+  font-size: 15px;
+  line-height: 1.9;
+  color: var(--el-text-color-regular);
+}
+
+.login-features {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+
+  li {
+    position: relative;
+    padding-left: 22px;
+    margin-bottom: 12px;
     font-size: 14px;
-    line-height: 1.9;
+    line-height: 1.6;
     color: var(--el-text-color-regular);
   }
 
-  &__features {
-    padding: 0;
-    margin: 28px 0 0;
-    list-style: none;
-  }
-
-  &__feature {
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
-    margin-bottom: 14px;
-    font-size: 14px;
-    line-height: 1.6;
-    color: var(--el-text-color-primary);
-  }
-
-  &__feature-icon {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    margin-top: 2px;
-    color: var(--el-color-primary);
+  li::before {
+    position: absolute;
+    top: 7px;
+    left: 0;
+    width: 8px;
+    height: 8px;
+    content: "";
+    background-color: var(--el-color-primary);
+    border-radius: 50%;
   }
 }
 
-/* 右侧登录区 */
+.login-panel-wrap {
+  width: 100%;
+
+  /* 卡片淡入 + 上移，50ms 延迟，轻量不抢眼 */
+  animation: login-rise 0.45s ease-out 50ms both;
+}
+
 .login-panel {
-  display: flex;
-  flex: 0 0 clamp(420px, 40%, 560px);
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 24px;
+  width: 100%;
+  padding: 28px 28px 24px;
   background-color: var(--el-bg-color);
-  border-left: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 16px;
+  box-shadow: var(--el-box-shadow-light);
+  backdrop-filter: blur(6px);
 }
 
-.login-copyright {
-  margin-top: 24px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  text-align: center;
-}
-
-.login-card {
-  width: min(380px, 100%);
-}
-
-.login-brand {
+.login-hospital-logo {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 24px;
+  justify-content: center;
+  margin-bottom: 18px;
 
-  &__logo {
-    width: min(260px, 100%);
-    height: auto;
-  }
-
-  &__logo--hospital {
-    width: auto;
-    max-width: min(260px, 100%);
-    max-height: 60px;
+  img {
+    max-width: 200px;
+    max-height: 48px;
     object-fit: contain;
   }
-
-  &__hospital {
-    margin: 0;
-    font-size: 13px;
-    color: var(--el-text-color-secondary);
-    text-align: center;
-  }
 }
 
-.login-hospital {
+.login-panel-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 22px;
+}
+
+.login-panel-title {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.login-panel-sub {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.login-btn {
   width: 100%;
+  margin-top: 4px;
+  letter-spacing: 6px;
 }
 
 .login-error {
@@ -544,12 +548,30 @@ async function onSubmit() {
   color: var(--el-color-danger);
 }
 
-.login-submit {
-  width: 100%;
-  margin-top: 4px;
+.login-footer {
+  position: absolute;
+  right: 0;
+  bottom: 18px;
+  left: 0;
+  z-index: 2;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  text-align: center;
 }
 
-/* 背景插画：医院建筑群，全部使用 Element Plus 令牌，随主题色与暗色模式自适应 */
+@keyframes login-rise {
+  from {
+    opacity: 0;
+    transform: translateY(100px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 背景插画：全部使用 Element Plus 令牌，随主题色与暗色模式自适应 */
 .bg-grid-line {
   fill: none;
   stroke: var(--el-color-primary-light-7);
@@ -557,108 +579,59 @@ async function onSubmit() {
 }
 
 .bg-grid {
-  opacity: 0.32;
+  opacity: 0.28;
 }
 
-.building {
-  fill: var(--el-color-primary-light-9);
-  stroke: var(--el-color-primary-light-6);
-  stroke-width: 1.5;
-}
-
-.building-far {
-  opacity: 0.72;
-  fill: var(--el-color-primary-light-9);
-  stroke: var(--el-color-primary-light-7);
-  stroke-width: 1.2;
-}
-
-.windows {
-  opacity: 0.55;
-}
-
-.window {
+.bg-dot {
   fill: var(--el-color-primary-light-6);
 }
 
-.window--far {
-  fill: var(--el-color-primary-light-7);
+.bg-dots {
+  opacity: 0.35;
 }
 
-.roof-cross {
-  fill: var(--el-color-primary-light-8);
+.bg-ring circle {
+  opacity: 0.45;
+  fill: none;
+  stroke: var(--el-color-primary-light-7);
+  stroke-width: 1.5;
+}
+
+.bg-wave {
+  opacity: 0.7;
+  fill: var(--el-color-primary-light-9);
+}
+
+.bg-ecg {
+  opacity: 0.45;
+  fill: none;
   stroke: var(--el-color-primary-light-5);
   stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.cross-mark {
+.bg-cross path {
+  opacity: 0.35;
   fill: none;
-  stroke: var(--el-color-primary);
-  stroke-width: 6;
+  stroke: var(--el-color-primary-light-5);
+  stroke-width: 4;
   stroke-linecap: round;
 }
 
-.canopy {
-  opacity: 0.85;
-  fill: var(--el-color-primary-light-7);
-}
-
-.entrance {
-  fill: var(--el-color-primary-light-8);
-  stroke: var(--el-color-primary-light-6);
-  stroke-width: 1.5;
-}
-
-.ground {
-  fill: none;
-  stroke: var(--el-color-primary-light-6);
-  stroke-width: 2;
-}
-
-.ground-fill {
-  opacity: 0.45;
-  fill: var(--el-color-primary-light-9);
-}
-
-.tree-crown {
-  opacity: 0.6;
-  fill: var(--el-color-primary-light-7);
-}
-
-.tree-trunk {
-  opacity: 0.6;
-  fill: var(--el-color-primary-light-6);
-}
-
-.cloud {
-  opacity: 0.8;
-  fill: var(--el-color-primary-light-9);
-}
-
 @media (width <= 1024px) {
-  .login-hero__content {
-    padding: 24px 28px;
-    margin-left: 16px;
+  .login-body {
+    display: flex;
+    justify-content: center;
+    padding: 96px 24px 80px;
   }
 
-  .login-hero__title {
-    font-size: 26px;
-  }
-}
-
-@media (width <= 900px) {
-  .login {
-    overflow: hidden auto;
-  }
-
-  .login-hero {
+  .login-intro {
     display: none;
   }
 
-  .login-panel {
-    flex: 1;
-    padding: 24px 16px;
-    border-left: none;
+  .login-panel-wrap {
+    max-width: 420px;
   }
 }
 </style>
