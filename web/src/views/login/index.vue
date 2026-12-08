@@ -181,6 +181,31 @@ async function onSubmit() {
         >
           <path d="M36 26v20M26 36h20" class="bg-cross-mark" />
         </pattern>
+        <pattern
+          id="login-windows"
+          width="34"
+          height="30"
+          patternUnits="userSpaceOnUse"
+        >
+          <rect x="6" y="6" width="18" height="14" class="bg-hospital-window" />
+        </pattern>
+        <radialGradient id="login-scrim" cx="34%" cy="42%" r="48%">
+          <stop
+            offset="0%"
+            stop-color="var(--el-bg-color-page)"
+            stop-opacity="0.92"
+          />
+          <stop
+            offset="70%"
+            stop-color="var(--el-bg-color-page)"
+            stop-opacity="0.55"
+          />
+          <stop
+            offset="100%"
+            stop-color="var(--el-bg-color-page)"
+            stop-opacity="0"
+          />
+        </radialGradient>
       </defs>
 
       <rect width="1600" height="900" fill="url(#login-base)" />
@@ -194,11 +219,11 @@ async function onSubmit() {
         d="M0 640C320 560 620 720 960 620S1400 520 1600 580V900H0Z"
       />
 
-      <!-- 同心波纹：左右两处，模拟监护仪信号扩散 -->
+      <!-- 同心波纹：模拟监护仪信号扩散 -->
       <g class="bg-ripple">
-        <circle cx="150" cy="742" r="46" />
-        <circle cx="150" cy="742" r="88" />
-        <circle cx="150" cy="742" r="132" />
+        <circle cx="150" cy="164" r="46" />
+        <circle cx="150" cy="164" r="88" />
+        <circle cx="150" cy="164" r="132" />
         <circle cx="1468" cy="176" r="40" />
         <circle cx="1468" cy="176" r="82" />
         <circle cx="1468" cy="176" r="126" />
@@ -212,19 +237,58 @@ async function onSubmit() {
         <circle cx="1320" cy="220" r="180" />
       </g>
 
-      <!-- 分子结构：节点 + 连键，左右各一组 -->
-      <g class="bg-molecule">
-        <path d="M96 392l58-34 58 34v68l-58 34-58-34Z" />
-        <path d="M212 392h64M212 460h64" />
-        <circle cx="96" cy="392" r="6" />
-        <circle cx="154" cy="358" r="6" />
-        <circle cx="212" cy="392" r="6" />
-        <circle cx="212" cy="460" r="6" />
-        <circle cx="154" cy="494" r="6" />
-        <circle cx="96" cy="460" r="6" />
-        <circle cx="276" cy="392" r="6" />
-        <circle cx="276" cy="460" r="6" />
+      <!-- 文字区柔光罩：医院插画之下，压住左侧背景细节，保证文案可读 -->
+      <rect width="900" height="900" fill="url(#login-scrim)" />
+
+      <!-- 医院场景：左侧主体建筑 + 两翼 + 入口十字 + 绿化与救护车，作为品牌区背景插画 -->
+      <g class="bg-hospital">
+        <path class="bg-hospital__ground" d="M-20 812H700" />
+        <rect x="150" y="550" width="250" height="262" rx="10" />
+        <rect
+          x="166"
+          y="570"
+          width="218"
+          height="200"
+          fill="url(#login-windows)"
+          class="bg-hospital__windows"
+        />
+        <circle class="bg-hospital__emblem" cx="275" cy="660" r="26" />
+        <path class="bg-hospital__emblem" d="M275 642v36M257 660h36" />
+        <rect x="236" y="762" width="78" height="50" rx="6" />
+        <path class="bg-hospital__door" d="M275 772v18M266 781h18" />
+        <rect x="36" y="640" width="120" height="172" rx="8" />
+        <rect
+          x="48"
+          y="656"
+          width="96"
+          height="100"
+          fill="url(#login-windows)"
+          class="bg-hospital__windows"
+        />
+        <rect x="394" y="620" width="150" height="192" rx="8" />
+        <rect
+          x="408"
+          y="640"
+          width="122"
+          height="130"
+          fill="url(#login-windows)"
+          class="bg-hospital__windows"
+        />
+        <g class="bg-hospital__trees">
+          <path d="M20 812v-42" />
+          <circle cx="20" cy="748" r="20" />
+          <path d="M700 812v-46" />
+          <circle cx="700" cy="744" r="24" />
+        </g>
+        <g class="bg-hospital__ambulance">
+          <rect x="548" y="766" width="96" height="38" rx="8" />
+          <path d="M644 776h28l16 18v10h-44z" />
+          <circle cx="574" cy="804" r="9" />
+          <circle cx="658" cy="804" r="9" />
+        </g>
       </g>
+
+      <!-- 分子结构：右侧，呼应医疗与数据 -->
       <g class="bg-molecule bg-molecule--right">
         <path d="M1310 626l54-32 54 32v62l-54 32-54-32Z" />
         <path d="M1418 626h58" />
@@ -257,19 +321,11 @@ async function onSubmit() {
         <circle cx="1138" cy="474" r="5" />
       </g>
 
-      <!-- 医疗十字阵列：填补左右上角与右下空白 -->
+      <!-- 医疗十字阵列：填补右上与右下空白 -->
       <rect
         x="1024"
         y="42"
         width="288"
-        height="216"
-        fill="url(#login-crosses)"
-        class="bg-crosses"
-      />
-      <rect
-        x="40"
-        y="588"
-        width="360"
         height="216"
         fill="url(#login-crosses)"
         class="bg-crosses"
@@ -284,10 +340,12 @@ async function onSubmit() {
       />
 
       <!-- 心电波形 -->
-      <path
-        class="bg-ecg"
-        d="M0 690H360l24-14 18 46 26-92 24 108 20-62 16 14H760l22-12 16 40 24-80 22 94 18-56 14 14H1600"
-      />
+      <g class="bg-ecg-zone">
+        <path
+          class="bg-ecg"
+          d="M0 690H360l24-14 18 46 26-92 24 108 20-62 16 14H760l22-12 16 40 24-80 22 94 18-56 14 14H1600"
+        />
+      </g>
 
       <!-- 医疗十字焦点 -->
       <g class="bg-cross">
@@ -662,6 +720,70 @@ async function onSubmit() {
 
 .bg-molecule {
   opacity: 0.42;
+}
+
+.bg-hospital-window {
+  fill: var(--el-color-primary-light-8);
+}
+
+/* 医院场景：主体轮廓 + 窗户阵列 + 绿化与救护车，作为左侧品牌区的背景插画 */
+.bg-hospital {
+  opacity: 0.85;
+
+  rect:not(.bg-hospital__windows),
+  path,
+  circle {
+    fill: none;
+    stroke: var(--el-color-primary-light-5);
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+  }
+
+  &__ground {
+    opacity: 0.6;
+    stroke-dasharray: 10 10;
+  }
+
+  &__windows {
+    opacity: 0.9;
+  }
+
+  &__cross {
+    stroke: var(--el-color-primary-light-4);
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+
+  &__emblem {
+    stroke: var(--el-color-primary-light-4);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+
+  &__door {
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+
+  &__trees {
+    circle {
+      fill: var(--el-color-success-light-8);
+      stroke: var(--el-color-success-light-6);
+    }
+  }
+
+  &__ambulance {
+    rect,
+    path {
+      fill: var(--el-color-primary-light-9);
+    }
+  }
+}
+
+/* 心电波形移到画面下缘，避免与医院插画相互干扰 */
+.bg-ecg-zone {
+  opacity: 0.75;
+  transform: translateY(150px);
 }
 
 .bg-flow path {
