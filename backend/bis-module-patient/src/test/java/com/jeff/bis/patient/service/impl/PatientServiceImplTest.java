@@ -18,6 +18,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -42,6 +43,7 @@ class PatientServiceImplTest {
     private static final Long HOSPITAL_A = 10L;
     private static final Long HOSPITAL_B = 20L;
     private static final Long PATIENT_ID = 100L;
+    private static final Long DEPT_ER = 30L;
 
     private static final String ID_NO = "110101199001011237";
     private static final String PHONE = "13812345678";
@@ -217,6 +219,29 @@ class PatientServiceImplTest {
                 .satisfies(ex -> assertThat(((BizException) ex).getHttpStatus())
                         .isEqualTo(ErrorCode.NOT_FOUND.getHttpStatus()));
         verify(patientMapper, never()).insert(any(PatientDO.class));
+    }
+
+    @Test
+    void creatingPatientRecordsOperatorDept() {
+        loginAs(List.of("patient:save"), List.of(HOSPITAL_A));
+        lenient().when(currentUserService.currentDeptId()).thenReturn(DEPT_ER);
+
+        PatientVO created = patientService.create(saveRequest(HOSPITAL_A));
+
+        ArgumentCaptor<PatientDO> inserted = ArgumentCaptor.forClass(PatientDO.class);
+        verify(patientMapper).insert(inserted.capture());
+        assertThat(inserted.getValue().getDeptId()).isEqualTo(DEPT_ER);
+        assertThat(created.deptId()).isEqualTo(DEPT_ER);
+    }
+
+    @Test
+    void creatingPatientWithoutStaffProfileLeavesDeptEmpty() {
+        loginAs(List.of("patient:save"), List.of(HOSPITAL_A));
+        lenient().when(currentUserService.currentDeptId()).thenReturn(null);
+
+        PatientVO created = patientService.create(saveRequest(HOSPITAL_A));
+
+        assertThat(created.deptId()).isNull();
     }
 
     private void loginAs(List<String> permissions, List<Long> hospitalIds) {

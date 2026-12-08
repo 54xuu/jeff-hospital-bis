@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
  *
  * @param id              患者 ID（雪花 ID，JSON 中为字符串）
  * @param hospitalId      所属医院 ID
+ * @param deptId          建档科室 ID（取建档人所属科室，可为空）
  * @param patientNo       患者编号
  * @param name            姓名
  * @param pinyinCode      姓名拼音码
@@ -37,6 +38,7 @@ import java.time.LocalDateTime;
 public record PatientVO(
         Long id,
         Long hospitalId,
+        Long deptId,
         String patientNo,
         String name,
         String pinyinCode,

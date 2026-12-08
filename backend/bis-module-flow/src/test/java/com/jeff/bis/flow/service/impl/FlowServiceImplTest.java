@@ -45,6 +45,7 @@ class FlowServiceImplTest {
     private static final Long INITIATOR = 1L;
     private static final Long APPROVER = 2L;
     private static final Long HOSPITAL = 10L;
+    private static final Long DEPT_ER = 30L;
 
     @Mock
     private WfDefinitionMapper definitionMapper;
@@ -76,6 +77,7 @@ class FlowServiceImplTest {
                 currentUserService, roleMapper, userRoleMapper, userMapper, List.of(handler));
         lenient().when(currentUserService.requireCurrentUser())
                 .thenReturn(loginUser(INITIATOR, "initiator"));
+        lenient().when(currentUserService.currentDeptId()).thenReturn(DEPT_ER);
     }
 
     @Test
@@ -112,11 +114,38 @@ class FlowServiceImplTest {
         service.submit(new FlowSubmitRequest(BIZ_TYPE, BIZ_ID, "提交审核"));
 
         verify(handler).validateSubmit(BIZ_ID, HOSPITAL);
+        ArgumentCaptor<WfInstanceDO> instance = ArgumentCaptor.forClass(WfInstanceDO.class);
+        verify(instanceMapper).insert(instance.capture());
+        assertThat(instance.getValue().getDeptId()).isEqualTo(DEPT_ER);
         ArgumentCaptor<WfTaskDO> task = ArgumentCaptor.forClass(WfTaskDO.class);
         verify(taskMapper).insert(task.capture());
         assertThat(task.getValue().getApproverUserId()).isEqualTo(APPROVER);
         assertThat(task.getValue().getStatus()).isEqualTo("PENDING");
         assertThat(task.getValue().getHospitalId()).isEqualTo(HOSPITAL);
+        assertThat(task.getValue().getDeptId()).isEqualTo(DEPT_ER);
+    }
+
+    @Test
+    void submitWithoutStaffProfileLeavesDeptEmpty() {
+        lenient().when(currentUserService.currentDeptId()).thenReturn(null);
+        when(definitionMapper.selectOne(any())).thenReturn(definition());
+        when(instanceMapper.selectOne(any())).thenReturn(null);
+        when(nodeMapper.selectList(any())).thenReturn(List.of(node(1, "ANY", "USER", String.valueOf(APPROVER))));
+        when(handler.title(BIZ_ID)).thenReturn("检验报告 1001");
+        when(instanceMapper.insert(any(WfInstanceDO.class))).thenAnswer(invocation -> {
+            WfInstanceDO inserted = invocation.getArgument(0);
+            inserted.setId(500L);
+            return 1;
+        });
+
+        service.submit(new FlowSubmitRequest(BIZ_TYPE, BIZ_ID, null));
+
+        ArgumentCaptor<WfInstanceDO> instance = ArgumentCaptor.forClass(WfInstanceDO.class);
+        verify(instanceMapper).insert(instance.capture());
+        assertThat(instance.getValue().getDeptId()).isNull();
+        ArgumentCaptor<WfTaskDO> task = ArgumentCaptor.forClass(WfTaskDO.class);
+        verify(taskMapper).insert(task.capture());
+        assertThat(task.getValue().getDeptId()).isNull();
     }
 
     @Test

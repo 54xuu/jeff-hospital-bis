@@ -18,6 +18,8 @@ public class WfInstanceDO {
     private String bizId;
     private Long definitionId;
     private Long hospitalId;
+    /** 发起人所属科室：用于科室级数据范围 */
+    private Long deptId;
     private String title;
     private String status;
     private Integer currentSeq;
@@ -66,6 +68,14 @@ public class WfInstanceDO {
 
     public void setHospitalId(Long hospitalId) {
         this.hospitalId = hospitalId;
+    }
+
+    public Long getDeptId() {
+        return deptId;
+    }
+
+    public void setDeptId(Long deptId) {
+        this.deptId = deptId;
     }
 
     public String getTitle() {

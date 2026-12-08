@@ -19,6 +19,8 @@ public class WfTaskDO {
     private Integer seqNo;
     private String nodeName;
     private Long hospitalId;
+    /** 发起人所属科室：随实例冻结，用于科室级数据范围 */
+    private Long deptId;
     private Long approverUserId;
     private String approverName;
     private String status;
@@ -73,6 +75,14 @@ public class WfTaskDO {
 
     public void setHospitalId(Long hospitalId) {
         this.hospitalId = hospitalId;
+    }
+
+    public Long getDeptId() {
+        return deptId;
+    }
+
+    public void setDeptId(Long deptId) {
+        this.deptId = deptId;
     }
 
     public Long getApproverUserId() {

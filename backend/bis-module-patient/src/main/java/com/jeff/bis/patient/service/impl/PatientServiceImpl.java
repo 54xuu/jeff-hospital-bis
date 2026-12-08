@@ -107,6 +107,8 @@ public class PatientServiceImpl implements PatientService {
         String operator = currentUsername();
         PatientDO entity = new PatientDO();
         entity.setHospitalId(hospitalId);
+        // 建档科室取建档人所属科室：科室级数据范围据此收窄；无员工档案时留空
+        entity.setDeptId(currentUserService.currentDeptId());
         entity.setPatientNo(patientNo);
         entity.setName(request.name().trim());
         entity.setGender(trimToNull(request.gender()));
@@ -265,7 +267,8 @@ public class PatientServiceImpl implements PatientService {
      * 列表用：证件号、手机号、地址脱敏。
      */
     static PatientVO toMaskedVO(PatientDO entity) {
-        return new PatientVO(entity.getId(), entity.getHospitalId(), entity.getPatientNo(), entity.getName(),
+        return new PatientVO(entity.getId(), entity.getHospitalId(), entity.getDeptId(), entity.getPatientNo(),
+                entity.getName(),
                 entity.getPinyinCode(), entity.getGender(), entity.getBirthday(), PatientVO.ageOf(entity.getBirthday()),
                 entity.getIdType(),
                 SensitiveMasker.maskIdNo(entity.getIdNo()),
@@ -281,7 +284,8 @@ public class PatientServiceImpl implements PatientService {
      * 详情用：返回完整敏感字段。
      */
     static PatientVO toFullVO(PatientDO entity) {
-        return new PatientVO(entity.getId(), entity.getHospitalId(), entity.getPatientNo(), entity.getName(),
+        return new PatientVO(entity.getId(), entity.getHospitalId(), entity.getDeptId(), entity.getPatientNo(),
+                entity.getName(),
                 entity.getPinyinCode(), entity.getGender(), entity.getBirthday(), PatientVO.ageOf(entity.getBirthday()),
                 entity.getIdType(), entity.getIdNo(), entity.getPhone(), entity.getAddress(),
                 entity.getInsuranceNo(), entity.getEthnicity(), entity.getMaritalStatus(), entity.getOccupation(),

@@ -176,6 +176,8 @@ public class FlowServiceImpl implements FlowService {
         instance.setBizId(bizId);
         instance.setDefinitionId(definition.getId());
         instance.setHospitalId(hospitalId);
+        // 发起人所属科室：科室级数据范围据此收窄；无员工档案时留空
+        instance.setDeptId(currentUserService.currentDeptId());
         instance.setTitle(handler.title(bizId));
         instance.setStatus(FlowConstants.INSTANCE_RUNNING);
         instance.setCurrentSeq(first.getSeqNo());
@@ -342,6 +344,7 @@ public class FlowServiceImpl implements FlowService {
             task.setSeqNo(node.getSeqNo());
             task.setNodeName(node.getName());
             task.setHospitalId(instance.getHospitalId());
+            task.setDeptId(instance.getDeptId());
             task.setApproverUserId(approverId);
             task.setStatus(FlowConstants.TASK_PENDING);
             task.setCreateTime(now);
@@ -497,7 +500,8 @@ public class FlowServiceImpl implements FlowService {
                         .stream().map(this::toTaskVO).toList()
                 : List.of();
         return new FlowInstanceVO(instance.getId(), instance.getBizType(), instance.getBizId(),
-                instance.getTitle(), instance.getHospitalId(), instance.getStatus(), instance.getCurrentSeq(),
+                instance.getTitle(), instance.getHospitalId(), instance.getDeptId(), instance.getStatus(),
+                instance.getCurrentSeq(),
                 instance.getInitiatorId(), instance.getInitiatorName(), instance.getSubmitTime(),
                 instance.getEndTime(), instance.getRemark(), history);
     }
@@ -508,7 +512,7 @@ public class FlowServiceImpl implements FlowService {
                 instance == null ? null : instance.getBizType(),
                 instance == null ? null : instance.getBizId(),
                 instance == null ? task.getNodeName() : instance.getTitle(),
-                task.getHospitalId(), task.getSeqNo(), task.getNodeName(), task.getStatus(),
+                task.getHospitalId(), task.getDeptId(), task.getSeqNo(), task.getNodeName(), task.getStatus(),
                 instance == null ? null : instance.getInitiatorName(), task.getApproverName(),
                 task.getCommentText(), task.getCreateTime(), task.getHandleTime());
     }

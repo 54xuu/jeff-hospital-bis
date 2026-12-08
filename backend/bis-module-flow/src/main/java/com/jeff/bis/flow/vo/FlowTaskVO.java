@@ -12,6 +12,7 @@ public record FlowTaskVO(
         String bizId,
         String title,
         Long hospitalId,
+        Long deptId,
         Integer seqNo,
         String nodeName,
         String status,

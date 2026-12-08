@@ -17,6 +17,8 @@ public class PatientDO {
     @TableId(type = IdType.ASSIGN_ID)
     private Long id;
     private Long hospitalId;
+    /** 建档科室：取建档人所属科室，用于科室级数据范围 */
+    private Long deptId;
     private String patientNo;
     private String name;
     private String gender;
@@ -59,6 +61,14 @@ public class PatientDO {
 
     public void setHospitalId(Long hospitalId) {
         this.hospitalId = hospitalId;
+    }
+
+    public Long getDeptId() {
+        return deptId;
+    }
+
+    public void setDeptId(Long deptId) {
+        this.deptId = deptId;
     }
 
     public String getPatientNo() {

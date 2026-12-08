@@ -12,6 +12,7 @@ public record FlowInstanceVO(
         String bizId,
         String title,
         Long hospitalId,
+        Long deptId,
         String status,
         Integer currentSeq,
         Long initiatorId,

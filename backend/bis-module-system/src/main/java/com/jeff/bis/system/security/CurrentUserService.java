@@ -21,4 +21,11 @@ public interface CurrentUserService {
      * 当前用户是否持有全权限码 {@code *:*:*}。
      */
     boolean isSuperAdmin();
+
+    /**
+     * 当前用户所属科室：用户关联的员工档案 → 员工所属科室；未登录、无档案或未分配科室时返回 {@code null}。
+     *
+     * <p>用于写入业务单据的科室归属，不使用授权范围里的科室集合（那是可见范围，不是本人归属）。
+     */
+    Long currentDeptId();
 }
