@@ -76,7 +76,6 @@ declare global {
    */
   interface PlatformConfigs {
     /** 登录页左侧胶囊标签 */
-    LoginBadge?: string;
     /** 登录页左侧说明文字 */
     LoginDescription?: string;
     /** 登录页左侧功能要点（建议 3 条） */

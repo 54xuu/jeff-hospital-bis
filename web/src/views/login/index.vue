@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeMount, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeMount, onMounted, reactive, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useGlobal } from "@pureadmin/utils";
 import type { FormInstance, FormRules } from "element-plus";
@@ -8,8 +8,8 @@ import { useDataThemeChange } from "@/layout/hooks/useDataThemeChange";
 import { useUserStoreHook } from "@/store/modules/user";
 import BisBrandLogo from "@/components/BisBrandLogo/index.vue";
 import {
-  getPublicHospitals,
-  type HospitalPublicItem
+  getPublicBranding,
+  type HospitalBranding
 } from "@/api/modules/hospital";
 
 import UserIcon from "~icons/ep/user";
@@ -26,14 +26,15 @@ const route = useRoute();
 const { $storage } = useGlobal<GlobalPropertiesApi>();
 const { dataTheme, dataThemeChange } = useDataThemeChange();
 
+/** 系统名称：来自 platform-config.json，业务系统可自行替换 */
 const systemTitle = getConfig("Title") || "医院基础信息系统";
-const badge = getConfig("LoginBadge");
 const description = getConfig("LoginDescription");
 const features: Array<string> =
   (getConfig("LoginFeatures") as unknown as Array<string>) ?? [];
-const copyright = getConfig("Copyright") || "BIS 医院基础信息系统";
-const author = getConfig("Author") || "Jeff";
+const copyright = getConfig("Copyright") || systemTitle;
+const author = getConfig("Author") || "";
 const copyrightYear = new Date().getFullYear();
+const hasFeatures = computed(() => features.some(item => !!item?.trim()));
 
 const formRef = ref<FormInstance>();
 const form = reactive({
@@ -47,24 +48,12 @@ const rules: FormRules = {
 const loading = ref(false);
 const errorMsg = ref("");
 
-/** 登录页可选院区；为空时不传院区，按用户默认医院登录 */
-const hospitals = ref<Array<HospitalPublicItem>>([]);
-const selectedHospitalId = ref("");
-const selectedHospital = computed(
-  () =>
-    hospitals.value.find(item => item.id === selectedHospitalId.value) ?? null
-);
-/** 当前院区的 Logo；为空或加载失败时不显示 */
-const hospitalLogoUrl = computed(() => selectedHospital.value?.logoUrl ?? "");
-const hospitalLogoFailed = ref(false);
+/** 登录前的匿名品牌：医院 Logo 由后台医院管理维护，各院区共用 */
+const branding = ref<HospitalBranding | null>(null);
+const logoFailed = ref(false);
 const showHospitalLogo = computed(
-  () => !!hospitalLogoUrl.value && !hospitalLogoFailed.value
+  () => !!branding.value?.logoUrl && !logoFailed.value
 );
-
-// 切换院区后重新尝试加载该院区 Logo，不沿用上一个院区的加载失败状态
-watch(selectedHospitalId, () => {
-  hospitalLogoFailed.value = false;
-});
 
 const isDark = computed(() => !!dataTheme.value);
 
@@ -75,11 +64,10 @@ onBeforeMount(() => {
 
 onMounted(async () => {
   try {
-    hospitals.value = (await getPublicHospitals()) ?? [];
-    selectedHospitalId.value = hospitals.value[0]?.id ?? "";
+    branding.value = await getPublicBranding();
   } catch {
-    // 院区接口不可用时静默降级：不显示院区下拉与医院 Logo，不阻塞登录
-    hospitals.value = [];
+    // 品牌接口不可用时回退内置 Logo，不阻塞登录
+    branding.value = null;
   }
 });
 
@@ -132,7 +120,7 @@ async function onSubmit() {
 
 <template>
   <div class="login-page">
-    <!-- 全屏抽象医疗背景：柔和渐变 + 心电波形 + 圆环与点阵，全部使用主题令牌 -->
+    <!-- 全屏抽象医疗背景：分子结构、数据流、同心波纹、医疗十字阵列与心电波形，全部使用主题令牌 -->
     <svg
       class="login-bg"
       viewBox="0 0 1600 900"
@@ -161,7 +149,7 @@ async function onSubmit() {
           <stop
             offset="0%"
             stop-color="var(--el-color-success-light-8)"
-            stop-opacity="0.6"
+            stop-opacity="0.55"
           />
           <stop
             offset="100%"
@@ -185,6 +173,14 @@ async function onSubmit() {
         >
           <circle cx="2" cy="2" r="1.2" class="bg-dot" />
         </pattern>
+        <pattern
+          id="login-crosses"
+          width="72"
+          height="72"
+          patternUnits="userSpaceOnUse"
+        >
+          <path d="M36 26v20M26 36h20" class="bg-cross-mark" />
+        </pattern>
       </defs>
 
       <rect width="1600" height="900" fill="url(#login-base)" />
@@ -198,6 +194,16 @@ async function onSubmit() {
         d="M0 640C320 560 620 720 960 620S1400 520 1600 580V900H0Z"
       />
 
+      <!-- 同心波纹：左右两处，模拟监护仪信号扩散 -->
+      <g class="bg-ripple">
+        <circle cx="150" cy="742" r="46" />
+        <circle cx="150" cy="742" r="88" />
+        <circle cx="150" cy="742" r="132" />
+        <circle cx="1468" cy="176" r="40" />
+        <circle cx="1468" cy="176" r="82" />
+        <circle cx="1468" cy="176" r="126" />
+      </g>
+
       <!-- 抽象圆环 -->
       <g class="bg-ring">
         <circle cx="300" cy="240" r="150" />
@@ -206,20 +212,73 @@ async function onSubmit() {
         <circle cx="1320" cy="220" r="180" />
       </g>
 
-      <!-- 点阵 -->
+      <!-- 分子结构：节点 + 连键，左右各一组 -->
+      <g class="bg-molecule">
+        <path d="M96 392l58-34 58 34v68l-58 34-58-34Z" />
+        <path d="M212 392h64M212 460h64" />
+        <circle cx="96" cy="392" r="6" />
+        <circle cx="154" cy="358" r="6" />
+        <circle cx="212" cy="392" r="6" />
+        <circle cx="212" cy="460" r="6" />
+        <circle cx="154" cy="494" r="6" />
+        <circle cx="96" cy="460" r="6" />
+        <circle cx="276" cy="392" r="6" />
+        <circle cx="276" cy="460" r="6" />
+      </g>
+      <g class="bg-molecule bg-molecule--right">
+        <path d="M1310 626l54-32 54 32v62l-54 32-54-32Z" />
+        <path d="M1418 626h58" />
+        <circle cx="1310" cy="626" r="6" />
+        <circle cx="1364" cy="594" r="6" />
+        <circle cx="1418" cy="626" r="6" />
+        <circle cx="1418" cy="688" r="6" />
+        <circle cx="1364" cy="720" r="6" />
+        <circle cx="1310" cy="688" r="6" />
+        <circle cx="1476" cy="626" r="6" />
+      </g>
+
+      <!-- 数据流：折线与节点，串联机构层级 -->
+      <g class="bg-flow">
+        <path d="M28 274h150l46-38h150l38 42h132" />
+        <circle cx="28" cy="274" r="5" />
+        <circle cx="178" cy="274" r="5" />
+        <circle cx="224" cy="236" r="5" />
+        <circle cx="374" cy="236" r="5" />
+        <circle cx="412" cy="278" r="5" />
+        <circle cx="544" cy="278" r="5" />
+      </g>
+      <g class="bg-flow bg-flow--right">
+        <path d="M1600 468h-124l-40 40h-146l-34-34h-118" />
+        <circle cx="1600" cy="468" r="5" />
+        <circle cx="1476" cy="468" r="5" />
+        <circle cx="1436" cy="508" r="5" />
+        <circle cx="1290" cy="508" r="5" />
+        <circle cx="1256" cy="474" r="5" />
+        <circle cx="1138" cy="474" r="5" />
+      </g>
+
+      <!-- 医疗十字阵列：填补左右上角与右下空白 -->
       <rect
-        x="1120"
-        y="560"
-        width="336"
-        height="196"
-        fill="url(#login-dots)"
-        class="bg-dots"
+        x="1024"
+        y="42"
+        width="288"
+        height="216"
+        fill="url(#login-crosses)"
+        class="bg-crosses"
       />
       <rect
-        x="120"
-        y="600"
-        width="280"
-        height="168"
+        x="40"
+        y="588"
+        width="360"
+        height="216"
+        fill="url(#login-crosses)"
+        class="bg-crosses"
+      />
+      <rect
+        x="1120"
+        y="716"
+        width="336"
+        height="144"
         fill="url(#login-dots)"
         class="bg-dots"
       />
@@ -230,7 +289,7 @@ async function onSubmit() {
         d="M0 690H360l24-14 18 46 26-92 24 108 20-62 16 14H760l22-12 16 40 24-80 22 94 18-56 14 14H1600"
       />
 
-      <!-- 医疗十字 -->
+      <!-- 医疗十字焦点 -->
       <g class="bg-cross">
         <path d="M1180 150v36M1162 168h36" />
         <path d="M420 150v28M406 164h28" />
@@ -253,34 +312,31 @@ async function onSubmit() {
     <!-- 主体：左侧品牌介绍 + 右侧登录卡片 -->
     <div class="login-body">
       <section class="login-intro">
-        <BisBrandLogo class="login-logo" />
-        <span v-if="badge" class="login-badge">{{ badge }}</span>
+        <div class="login-logo">
+          <img
+            v-if="showHospitalLogo"
+            :src="branding?.logoUrl ?? ''"
+            alt="医院 Logo"
+            @error="logoFailed = true"
+          />
+          <BisBrandLogo v-else class="login-logo__fallback" />
+        </div>
         <h1 class="login-title">{{ systemTitle }}</h1>
         <p v-if="description" class="login-desc">{{ description }}</p>
-        <ul v-if="features.length" class="login-features">
-          <li v-for="item in features" :key="item">{{ item }}</li>
+        <ul v-if="hasFeatures" class="login-features">
+          <li
+            v-for="item in features.filter(text => !!text?.trim())"
+            :key="item"
+          >
+            {{ item }}
+          </li>
         </ul>
       </section>
 
       <div class="login-panel-wrap">
         <div class="login-panel">
-          <div v-if="showHospitalLogo" class="login-hospital-logo">
-            <img
-              :src="hospitalLogoUrl"
-              alt="医院 Logo"
-              @error="hospitalLogoFailed = true"
-            />
-          </div>
-
           <div class="login-panel-head">
-            <div class="login-panel-title">账号登录</div>
-            <span class="login-panel-sub">
-              {{
-                selectedHospital
-                  ? `当前院区：${selectedHospital.name}`
-                  : "请使用系统分配的账号登录"
-              }}
-            </span>
+            <div class="login-panel-title">{{ systemTitle }}</div>
           </div>
 
           <el-form
@@ -292,24 +348,6 @@ async function onSubmit() {
             @keyup.enter="onSubmit"
             @submit.prevent="onSubmit"
           >
-            <el-form-item
-              v-if="hospitals.length"
-              label="院区"
-              prop="hospitalId"
-            >
-              <el-select
-                v-model="selectedHospitalId"
-                data-testid="login-hospital"
-                placeholder="请选择院区"
-              >
-                <el-option
-                  v-for="item in hospitals"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                />
-              </el-select>
-            </el-form-item>
             <el-form-item label="账号" prop="username">
               <el-input
                 v-model="form.username"
@@ -356,7 +394,8 @@ async function onSubmit() {
     </div>
 
     <div class="login-footer">
-      © {{ copyrightYear }} {{ copyright }} · 作者 {{ author }}
+      © {{ copyrightYear }} {{ copyright }}
+      <template v-if="author"> · 作者 {{ author }}</template>
     </div>
   </div>
 </template>
@@ -426,22 +465,22 @@ async function onSubmit() {
 }
 
 .login-logo {
-  display: block;
-  width: 200px;
-  height: auto;
-  margin-bottom: 18px;
-}
-
-.login-badge {
-  display: inline-block;
-  padding: 4px 14px;
+  display: flex;
+  align-items: center;
   margin-bottom: 20px;
-  font-size: 13px;
-  color: var(--el-color-primary);
-  letter-spacing: 1px;
-  background-color: var(--el-color-primary-light-9);
-  border: 1px solid var(--el-color-primary-light-7);
-  border-radius: 999px;
+
+  /* 医院 Logo 由后台医院管理上传：放大展示，回退内置标识 */
+  img,
+  :deep(svg) {
+    max-width: 280px;
+    max-height: 88px;
+    object-fit: contain;
+  }
+
+  &__fallback {
+    width: 280px;
+    height: auto;
+  }
 }
 
 .login-title {
@@ -496,7 +535,7 @@ async function onSubmit() {
 
 .login-panel {
   width: 100%;
-  padding: 28px 28px 24px;
+  padding: 32px 28px 26px;
   background-color: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 16px;
@@ -504,34 +543,16 @@ async function onSubmit() {
   backdrop-filter: blur(6px);
 }
 
-.login-hospital-logo {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 18px;
-
-  img {
-    max-width: 200px;
-    max-height: 48px;
-    object-fit: contain;
-  }
-}
-
 .login-panel-head {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 22px;
+  margin-bottom: 24px;
+  text-align: center;
 }
 
 .login-panel-title {
   font-size: 22px;
   font-weight: 600;
+  line-height: 1.4;
   color: var(--el-text-color-primary);
-}
-
-.login-panel-sub {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 
 .login-btn {
@@ -589,11 +610,29 @@ async function onSubmit() {
   opacity: 0.35;
 }
 
+.bg-cross-mark {
+  fill: none;
+  stroke: var(--el-color-primary-light-6);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.bg-crosses {
+  opacity: 0.32;
+}
+
 .bg-ring circle {
-  opacity: 0.45;
+  opacity: 0.4;
   fill: none;
   stroke: var(--el-color-primary-light-7);
   stroke-width: 1.5;
+}
+
+.bg-ripple circle {
+  opacity: 0.32;
+  fill: none;
+  stroke: var(--el-color-primary-light-6);
+  stroke-width: 1;
 }
 
 .bg-wave {
@@ -602,12 +641,43 @@ async function onSubmit() {
 }
 
 .bg-ecg {
-  opacity: 0.45;
+  opacity: 0.4;
   fill: none;
   stroke: var(--el-color-primary-light-5);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.bg-molecule path {
+  fill: none;
+  stroke: var(--el-color-primary-light-6);
+  stroke-width: 1.5;
+}
+
+.bg-molecule circle {
+  opacity: 0.75;
+  fill: var(--el-color-primary-light-4);
+}
+
+.bg-molecule {
+  opacity: 0.42;
+}
+
+.bg-flow path {
+  fill: none;
+  stroke: var(--el-color-primary-light-5);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 8;
+}
+
+.bg-flow circle {
+  opacity: 0.8;
+  fill: var(--el-color-primary-light-4);
+}
+
+.bg-flow {
+  opacity: 0.5;
 }
 
 .bg-cross path {

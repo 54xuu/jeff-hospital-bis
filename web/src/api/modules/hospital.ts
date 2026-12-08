@@ -86,3 +86,13 @@ export const uploadHospitalLogo = (id: string, file: File) => {
 /** 登录页匿名院区列表：全部启用医院（无需登录） */
 export const getPublicHospitals = () =>
   http.get<Array<HospitalPublicItem>>("/api/public/hospitals");
+
+/** 登录页匿名品牌：启用医院的名称与 Logo（同一医院下各院区共用） */
+export interface HospitalBranding {
+  orgName?: string | null;
+  logoUrl?: string | null;
+}
+
+/** 登录页匿名品牌信息（无需登录） */
+export const getPublicBranding = () =>
+  http.get<HospitalBranding>("/api/public/branding");
